@@ -8,39 +8,52 @@ module.exports = {
   name: 'Weather Service',
   description: 'Fetches weather data from external API',
 
+  // Database enum mappings
+  serviceType: 'WEATHER',
+  protocol: 'HTTP',
+  connectionConfig: {
+    baseUrl: process.env.WEATHER_API_URL || 'https://api.openweathermap.org/data/2.5',
+    apiKey: process.env.WEATHER_API_KEY,
+  },
+
   triggers: [
     {
       id: 'condition_changed',
       name: 'Weather condition changes',
       description: 'Fires when weather condition changes (rain, sunny, etc.)',
-      fields: [
-        {
-          name: 'location',
-          type: 'string',
-          label: 'Location',
-          required: true,
-          placeholder: 'e.g., London, UK',
+      triggerType: 'EVENT',
+      parameterSchema: {
+        type: 'object',
+        properties: {
+          location: {
+            type: 'string',
+            description: 'Location to monitor',
+            required: true,
+          },
         },
-      ],
+        required: ['location'],
+      },
       ingredients: ['temperature', 'condition', 'humidity', 'location'],
     },
   ],
 
-  actions: [],
-
-  queries: [
+  actions: [
     {
       id: 'get_current',
       name: 'Get current weather',
       description: 'Fetches current weather for a location',
-      fields: [
-        {
-          name: 'location',
-          type: 'string',
-          label: 'Location',
-          required: true,
+      actionType: 'QUERY',
+      parameterSchema: {
+        type: 'object',
+        properties: {
+          location: {
+            type: 'string',
+            description: 'Location to fetch weather for',
+            required: true,
+          },
         },
-      ],
+        required: ['location'],
+      },
       returns: ['temperature', 'condition', 'humidity'],
     },
   ],

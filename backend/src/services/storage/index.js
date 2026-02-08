@@ -8,6 +8,13 @@ module.exports = {
   name: 'Storage Service',
   description: 'Writes data to CSV files',
 
+  // Database enum mappings
+  serviceType: 'STORAGE',
+  protocol: 'INTERNAL',
+  connectionConfig: {
+    dataDirectory: process.env.DATA_DIR || './data',
+  },
+
   triggers: [],
 
   actions: [
@@ -15,26 +22,27 @@ module.exports = {
       id: 'write_csv',
       name: 'Write to CSV',
       description: 'Appends data to a CSV file',
-      fields: [
-        {
-          name: 'filename',
-          type: 'string',
-          label: 'Filename',
-          required: true,
-          default: 'data.csv',
+      actionType: 'WRITE',
+      parameterSchema: {
+        type: 'object',
+        properties: {
+          filename: {
+            type: 'string',
+            description: 'Name of the CSV file',
+            default: 'data.csv',
+            required: true,
+          },
+          columns: {
+            type: 'array',
+            description: 'Columns to write (leave empty for all ingredients)',
+            items: { type: 'string' },
+            required: false,
+          },
         },
-        {
-          name: 'columns',
-          type: 'array',
-          label: 'Columns to write',
-          required: false,
-          description: 'Leave empty to write all ingredients',
-        },
-      ],
+        required: ['filename'],
+      },
     },
   ],
-
-  queries: [],
 
   // Service lifecycle methods
   initialize: async () => {

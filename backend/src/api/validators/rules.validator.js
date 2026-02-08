@@ -5,50 +5,80 @@
 
 const Joi = require('joi');
 
+// Enum values matching Prisma schema
+const LOGICAL_OPERATORS = ['AND', 'OR'];
+
+/**
+ * Schema for a single trigger in a rule
+ */
+const ruleTriggerSchema = Joi.object({
+  triggerId: Joi.string().uuid().required().messages({
+    'any.required': 'Trigger ID is required',
+    'string.guid': 'Trigger ID must be a valid UUID',
+  }),
+  logicalOperator: Joi.string()
+    .valid(...LOGICAL_OPERATORS)
+    .default('AND'),
+  triggerOrder: Joi.number().integer().min(0).default(0),
+  triggerConfig: Joi.object().default({}),
+});
+
+/**
+ * Schema for a single action in a rule
+ */
+const ruleActionSchema = Joi.object({
+  actionId: Joi.string().uuid().required().messages({
+    'any.required': 'Action ID is required',
+    'string.guid': 'Action ID must be a valid UUID',
+  }),
+  executionOrder: Joi.number().integer().min(0).default(0),
+  actionConfig: Joi.object().default({}),
+});
+
 /**
  * Schema for creating a new rule
  */
 const createRuleSchema = Joi.object({
-  name: Joi.string().min(3).max(100).required().messages({
+  ruleName: Joi.string().min(3).max(150).required().messages({
     'string.min': 'Rule name must be at least 3 characters',
-    'string.max': 'Rule name must be at most 100 characters',
+    'string.max': 'Rule name must be at most 150 characters',
     'any.required': 'Rule name is required',
   }),
 
-  trigger_service: Joi.string().required().messages({
-    'any.required': 'Trigger service is required',
+  description: Joi.string().max(1000).allow('', null).optional(),
+
+  isActive: Joi.boolean().default(true),
+
+  priority: Joi.number().integer().min(0).default(0),
+
+  createdBy: Joi.string().max(100).allow('', null).optional(),
+
+  triggers: Joi.array().items(ruleTriggerSchema).min(1).required().messages({
+    'array.min': 'At least one trigger is required',
+    'any.required': 'Triggers are required',
   }),
 
-  trigger_type: Joi.string().required().messages({
-    'any.required': 'Trigger type is required',
+  actions: Joi.array().items(ruleActionSchema).min(1).required().messages({
+    'array.min': 'At least one action is required',
+    'any.required': 'Actions are required',
   }),
-
-  trigger_config: Joi.object().default({}),
-
-  action_service: Joi.string().required().messages({
-    'any.required': 'Action service is required',
-  }),
-
-  action_type: Joi.string().required().messages({
-    'any.required': 'Action type is required',
-  }),
-
-  action_config: Joi.object().default({}),
-
-  enabled: Joi.boolean().default(true),
 });
 
 /**
  * Schema for updating a rule
  */
 const updateRuleSchema = Joi.object({
-  name: Joi.string().min(3).max(100),
-  trigger_config: Joi.object(),
-  action_config: Joi.object(),
-  enabled: Joi.boolean(),
+  ruleName: Joi.string().min(3).max(150),
+  description: Joi.string().max(1000).allow('', null),
+  isActive: Joi.boolean(),
+  priority: Joi.number().integer().min(0),
+  triggers: Joi.array().items(ruleTriggerSchema).min(1),
+  actions: Joi.array().items(ruleActionSchema).min(1),
 }).min(1); // At least one field required
 
 module.exports = {
   createRuleSchema,
   updateRuleSchema,
+  ruleTriggerSchema,
+  ruleActionSchema,
 };
