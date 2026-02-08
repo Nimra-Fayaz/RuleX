@@ -1,21 +1,30 @@
 /**
  * Heating Service Definition
- * Handles presence detection and heating control via MQTT
+ * - Receives presence data from ESP32 via HTTP
+ * - Controls heater via MQTT
  */
 
 module.exports = {
   id: 'heating',
   name: 'Heating Service',
-  description: 'Controls heating based on presence detection via MQTT',
+  description:
+    'Controls heating based on presence detection. Receives data via HTTP, sends commands via MQTT.',
 
   // Database enum mappings
   serviceType: 'HEATING',
-  protocol: 'MQTT',
+  protocol: 'MQTT', // Primary protocol for outgoing commands
   connectionConfig: {
-    brokerUrl: process.env.MQTT_BROKER_URL || 'mqtt://localhost:1883',
-    topics: {
-      presence: 'presence/detected',
-      command: 'heating/command',
+    // MQTT config for sending commands to heater
+    mqtt: {
+      brokerUrl: process.env.MQTT_BROKER_URL || 'mqtt://localhost:1883',
+      topics: {
+        command: 'heating/command', // Publish: on/off commands to heater
+      },
+    },
+    // HTTP endpoint for receiving sensor data from ESP32
+    http: {
+      endpoint: '/api/sensors/presence',
+      method: 'POST',
     },
   },
 
@@ -23,14 +32,20 @@ module.exports = {
     {
       id: 'presence_detected',
       name: 'Presence detected',
-      description: 'Fires when PIR sensor detects motion',
+      description: 'Fires when ESP32 sends presence detection via HTTP',
       triggerType: 'EVENT',
       parameterSchema: {
         type: 'object',
-        properties: {},
+        properties: {
+          zone: {
+            type: 'string',
+            description: 'Zone/room identifier',
+            required: false,
+          },
+        },
         required: [],
       },
-      ingredients: ['timestamp', 'zone'],
+      ingredients: ['timestamp', 'zone', 'device_id'],
     },
     {
       id: 'no_presence',
@@ -42,14 +57,14 @@ module.exports = {
         properties: {
           duration_minutes: {
             type: 'number',
-            description: 'Duration in minutes',
+            description: 'Duration in minutes without presence',
             default: 60,
             required: true,
           },
         },
         required: ['duration_minutes'],
       },
-      ingredients: ['timestamp', 'duration'],
+      ingredients: ['timestamp', 'duration', 'last_presence_at'],
     },
   ],
 
@@ -57,22 +72,34 @@ module.exports = {
     {
       id: 'turn_on',
       name: 'Turn heating on',
-      description: 'Sends MQTT command to turn heating on',
+      description: 'Publishes MQTT command to turn heating on',
       actionType: 'COMMAND',
       parameterSchema: {
         type: 'object',
-        properties: {},
+        properties: {
+          zone: {
+            type: 'string',
+            description: 'Zone/room to heat (optional)',
+            required: false,
+          },
+        },
         required: [],
       },
     },
     {
       id: 'turn_off',
       name: 'Turn heating off',
-      description: 'Sends MQTT command to turn heating off',
+      description: 'Publishes MQTT command to turn heating off',
       actionType: 'COMMAND',
       parameterSchema: {
         type: 'object',
-        properties: {},
+        properties: {
+          zone: {
+            type: 'string',
+            description: 'Zone/room to stop heating (optional)',
+            required: false,
+          },
+        },
         required: [],
       },
     },
@@ -80,10 +107,10 @@ module.exports = {
 
   // Service lifecycle methods
   initialize: async () => {
-    // TODO: Implement - connect to MQTT, subscribe to topics
+    // TODO: Connect to MQTT broker for publishing commands
   },
 
   shutdown: async () => {
-    // TODO: Implement - disconnect MQTT
+    // TODO: Disconnect from MQTT broker
   },
 };
