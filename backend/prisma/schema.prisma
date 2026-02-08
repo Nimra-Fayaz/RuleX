@@ -1,0 +1,59 @@
+// Prisma Schema for Rulex
+// https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User model (for future authentication)
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  rules Rule[]
+
+  @@map("users")
+}
+
+// Rule model
+model Rule {
+  id             String   @id @default(uuid())
+  userId         String?  @map("user_id")
+  name           String
+  triggerService String   @map("trigger_service")
+  triggerType    String   @map("trigger_type")
+  triggerConfig  Json     @default("{}") @map("trigger_config")
+  actionService  String   @map("action_service")
+  actionType     String   @map("action_type")
+  actionConfig   Json     @default("{}") @map("action_config")
+  enabled        Boolean  @default(true)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  user User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logs RuleLog[]
+
+  @@map("rules")
+}
+
+// Rule execution log
+model RuleLog {
+  id         String   @id @default(uuid())
+  ruleId     String   @map("rule_id")
+  executedAt DateTime @default(now()) @map("executed_at")
+  status     String   // 'success' | 'failed'
+  message    String?
+  data       Json?    // Additional execution data
+
+  rule Rule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@map("rule_logs")
+}
