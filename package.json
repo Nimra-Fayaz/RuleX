@@ -13,10 +13,13 @@
     "format:frontend": "npm run format --prefix frontend"
   },
   "devDependencies": {
+    "@commitlint/cli": "^18.4.0",
+    "@commitlint/config-conventional": "^18.4.0",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.0.0",
     "husky": "^9.0.0",
     "lint-staged": "^15.2.0",
-    "@commitlint/cli": "^18.4.0",
-    "@commitlint/config-conventional": "^18.4.0"
+    "prettier": "^3.8.1"
   },
   "engines": {
     "node": ">=18.0.0"
