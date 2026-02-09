@@ -7,7 +7,7 @@ export default function RuleCard({ rule }) {
   // TODO: Implement rule card UI
   return (
     <div>
-      <h3>{rule?.name || 'Rule'}</h3>
+      <h3>{rule?.ruleName || 'Rule'}</h3>
     </div>
   );
 }
