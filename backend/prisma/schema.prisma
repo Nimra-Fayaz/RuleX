@@ -1,0 +1,208 @@
+// Prisma Schema for Rulex
+// https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============== ENUMS ==============
+
+enum ServiceType {
+  WEATHER
+  HEATING
+  STORAGE
+  TIME
+  SENSOR
+}
+
+enum Protocol {
+  HTTP
+  MQTT
+  INTERNAL
+}
+
+enum ServiceStatus {
+  ACTIVE
+  INACTIVE
+  ERROR
+}
+
+enum TriggerType {
+  SCHEDULED
+  EVENT
+  CONDITION
+}
+
+enum ActionType {
+  COMMAND
+  QUERY
+  WRITE
+}
+
+enum ExecutionStatus {
+  SUCCESS
+  FAILED
+  PENDING
+}
+
+enum LogicalOperator {
+  AND
+  OR
+}
+
+// ============== MODELS ==============
+
+// User model (for future authentication)
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  rules Rule[]
+
+  @@map("users")
+}
+
+// Service model - represents external services (Weather, Heating, Storage, etc.)
+model Service {
+  id               String        @id @default(uuid())
+  serviceName      String        @map("service_name") @db.VarChar(100)
+  serviceType      ServiceType   @map("service_type")
+  protocol         Protocol
+  connectionConfig Json          @default("{}") @map("connection_config")
+  status           ServiceStatus @default(ACTIVE)
+  isActive         Boolean       @default(true) @map("is_active")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  triggers   Trigger[]
+  actions    Action[]
+  sensorData SensorData[]
+
+  @@map("services")
+}
+
+// Trigger model - defines what can trigger a rule
+model Trigger {
+  id              String      @id @default(uuid())
+  serviceId       String      @map("service_id")
+  triggerName     String      @map("trigger_name") @db.VarChar(100)
+  triggerType     TriggerType @map("trigger_type")
+  description     String?     @db.Text
+  parameterSchema Json        @default("{}") @map("parameter_schema")
+  isActive        Boolean     @default(true) @map("is_active")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  service      Service       @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  ruleTriggers RuleTrigger[]
+
+  @@map("triggers")
+}
+
+// Action model - defines what actions can be executed
+model Action {
+  id              String     @id @default(uuid())
+  serviceId       String     @map("service_id")
+  actionName      String     @map("action_name") @db.VarChar(100)
+  actionType      ActionType @map("action_type")
+  description     String?    @db.Text
+  parameterSchema Json       @default("{}") @map("parameter_schema")
+  isActive        Boolean    @default(true) @map("is_active")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  service     Service      @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  ruleActions RuleAction[]
+
+  @@map("actions")
+}
+
+// Rule model - the core automation rule
+model Rule {
+  id          String   @id @default(uuid())
+  userId      String?  @map("user_id")
+  ruleName    String   @map("rule_name") @db.VarChar(150)
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+  priority    Int      @default(0)
+  createdBy   String?  @map("created_by") @db.VarChar(100)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user       User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  triggers   RuleTrigger[]
+  actions    RuleAction[]
+  executions RuleExecution[]
+
+  @@map("rules")
+}
+
+// RuleTrigger - junction table linking rules to triggers
+model RuleTrigger {
+  ruleId          String          @map("rule_id")
+  triggerId       String          @map("trigger_id")
+  logicalOperator LogicalOperator @default(AND) @map("logical_operator")
+  triggerOrder    Int             @default(0) @map("trigger_order")
+  triggerConfig   Json            @default("{}") @map("trigger_config")
+  createdAt       DateTime        @default(now()) @map("created_at")
+
+  rule    Rule    @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  trigger Trigger @relation(fields: [triggerId], references: [id], onDelete: Cascade)
+
+  @@id([ruleId, triggerId])
+  @@map("rule_triggers")
+}
+
+// RuleAction - junction table linking rules to actions
+model RuleAction {
+  ruleId         String   @map("rule_id")
+  actionId       String   @map("action_id")
+  executionOrder Int      @default(0) @map("execution_order")
+  actionConfig   Json     @default("{}") @map("action_config")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  rule   Rule   @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  action Action @relation(fields: [actionId], references: [id], onDelete: Cascade)
+
+  @@id([ruleId, actionId])
+  @@map("rule_actions")
+}
+
+// RuleExecution - logs each rule execution
+model RuleExecution {
+  id              String          @id @default(uuid())
+  ruleId          String          @map("rule_id")
+  executedAt      DateTime        @default(now()) @map("executed_at")
+  status          ExecutionStatus
+  triggerData     Json?           @map("trigger_data")
+  actionResults   Json?           @map("action_results")
+  errorMessage    String?         @map("error_message") @db.Text
+  executionTimeMs Int?            @map("execution_time_ms")
+
+  rule Rule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@map("rule_executions")
+}
+
+// SensorData - stores sensor readings
+model SensorData {
+  id         String   @id @default(uuid())
+  serviceId  String   @map("service_id")
+  timestamp  DateTime @default(now())
+  dataType   String   @map("data_type") @db.VarChar(50)
+  value      Float
+  unit       String?  @db.VarChar(20)
+  rawPayload Json?    @map("raw_payload")
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@map("sensor_data")
+}

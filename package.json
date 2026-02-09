@@ -1,0 +1,27 @@
+{
+  "name": "rulex",
+  "version": "1.0.0",
+  "description": "Rulex - IoT Rule Automation Platform",
+  "private": true,
+  "scripts": {
+    "prepare": "husky",
+    "lint": "npm run lint:backend && npm run lint:frontend",
+    "lint:backend": "npm run lint --prefix backend",
+    "lint:frontend": "npm run lint --prefix frontend",
+    "format": "npm run format:backend && npm run format:frontend",
+    "format:backend": "npm run format --prefix backend",
+    "format:frontend": "npm run format --prefix frontend"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^18.4.0",
+    "@commitlint/config-conventional": "^18.4.0",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.0.0",
+    "husky": "^9.0.0",
+    "lint-staged": "^15.2.0",
+    "prettier": "^3.8.1"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
