@@ -22,7 +22,7 @@ Implementation details are intentionally excluded from this document.
 
 ## Core Concepts
 
-### Triggers
+### Triggers (IF This)
 
 A trigger defines **when** a rule should be executed.  
 Triggers represent events coming from external services or internal components.
@@ -39,7 +39,7 @@ Examples:
 
 ---
 
-### Actions
+### Actions (Then That)
 
 An action defines **what happens** after a trigger fires.
 
