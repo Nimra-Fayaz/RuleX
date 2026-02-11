@@ -3,8 +3,13 @@
  * Handles database operations for triggers
  */
 
-const { prisma } = require('../utils/db');
+const { getPrismaClient } = require('../utils/db');
 const logger = require('../utils/logger');
+const {
+  NotFoundError,
+  ConflictError,
+  handleRepositoryError,
+} = require('../utils/errors');
 
 class TriggerRepository {
   /**
@@ -14,6 +19,7 @@ class TriggerRepository {
    * @returns {Promise<Array>}
    */
   async findAll({ includeInactive = false } = {}) {
+    const prisma = getPrismaClient();
     try {
       const triggers = await prisma.trigger.findMany({
         where: includeInactive ? {} : { isActive: true },
@@ -25,8 +31,7 @@ class TriggerRepository {
 
       return triggers;
     } catch (error) {
-      logger.error({ error }, 'Error finding all triggers');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findAll' });
     }
   }
 
@@ -34,8 +39,10 @@ class TriggerRepository {
    * Find trigger by ID
    * @param {string} id - Trigger UUID
    * @returns {Promise<Object|null>}
+   * @throws {NotFoundError} If trigger doesn't exist
    */
   async findById(id) {
+    const prisma = getPrismaClient();
     try {
       const trigger = await prisma.trigger.findUnique({
         where: { id },
@@ -44,10 +51,13 @@ class TriggerRepository {
         },
       });
 
+      if (!trigger) {
+        throw new NotFoundError('Trigger', id);
+      }
+
       return trigger;
     } catch (error) {
-      logger.error({ error, triggerId: id }, 'Error finding trigger by ID');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findById', triggerId: id });
     }
   }
 
@@ -57,6 +67,7 @@ class TriggerRepository {
    * @returns {Promise<Array>}
    */
   async findByService(serviceId) {
+    const prisma = getPrismaClient();
     try {
       const triggers = await prisma.trigger.findMany({
         where: { serviceId, isActive: true },
@@ -67,8 +78,7 @@ class TriggerRepository {
 
       return triggers;
     } catch (error) {
-      logger.error({ error, serviceId }, 'Error finding triggers by service');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findByService', serviceId });
     }
   }
 
@@ -78,6 +88,7 @@ class TriggerRepository {
    * @returns {Promise<Array>}
    */
   async findByType(triggerType) {
+    const prisma = getPrismaClient();
     try {
       const triggers = await prisma.trigger.findMany({
         where: { triggerType, isActive: true },
@@ -88,8 +99,7 @@ class TriggerRepository {
 
       return triggers;
     } catch (error) {
-      logger.error({ error, triggerType }, 'Error finding triggers by type');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findByType', triggerType });
     }
   }
 
@@ -97,8 +107,10 @@ class TriggerRepository {
    * Create a new trigger
    * @param {Object} data - Trigger data
    * @returns {Promise<Object>}
+   * @throws {ConflictError} If trigger name already exists
    */
   async create(data) {
+    const prisma = getPrismaClient();
     try {
       const trigger = await prisma.trigger.create({
         data,
@@ -110,8 +122,7 @@ class TriggerRepository {
       logger.info({ triggerId: trigger.id, triggerName: trigger.triggerName }, 'Trigger created');
       return trigger;
     } catch (error) {
-      logger.error({ error, data }, 'Error creating trigger');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'create', triggerName: data.triggerName });
     }
   }
 
@@ -120,8 +131,11 @@ class TriggerRepository {
    * @param {string} id - Trigger UUID
    * @param {Object} data - Update data
    * @returns {Promise<Object>}
+   * @throws {NotFoundError} If trigger doesn't exist
+   * @throws {ConflictError} If trigger name already exists
    */
   async update(id, data) {
+    const prisma = getPrismaClient();
     try {
       const trigger = await prisma.trigger.update({
         where: { id },
@@ -134,8 +148,7 @@ class TriggerRepository {
       logger.info({ triggerId: id }, 'Trigger updated');
       return trigger;
     } catch (error) {
-      logger.error({ error, triggerId: id }, 'Error updating trigger');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'update', triggerId: id });
     }
   }
 
@@ -143,8 +156,10 @@ class TriggerRepository {
    * Delete a trigger
    * @param {string} id - Trigger UUID
    * @returns {Promise<Object>}
+   * @throws {NotFoundError} If trigger doesn't exist
    */
   async delete(id) {
+    const prisma = getPrismaClient();
     try {
       const trigger = await prisma.trigger.delete({
         where: { id },
@@ -153,8 +168,7 @@ class TriggerRepository {
       logger.info({ triggerId: id }, 'Trigger deleted');
       return trigger;
     } catch (error) {
-      logger.error({ error, triggerId: id }, 'Error deleting trigger');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'delete', triggerId: id });
     }
   }
 }

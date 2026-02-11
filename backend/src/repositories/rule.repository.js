@@ -1,12 +1,91 @@
 /**
  * Rule Repository
- * Handles database operations for rules
+ * Handles database operations for rules with validation
  */
 
-const { prisma } = require('../utils/db');
+const { getPrismaClient } = require('../utils/db');
 const logger = require('../utils/logger');
+const {
+  NotFoundError,
+  ValidationError,
+  handleRepositoryError,
+} = require('../utils/errors');
 
 class RuleRepository {
+  /**
+   * Validate that triggers exist in database
+   * @private
+   * @param {Array} triggers - Array of trigger objects with triggerId
+   * @throws {ValidationError} If any trigger doesn't exist
+   */
+  async _validateTriggers(triggers) {
+    if (!triggers || triggers.length === 0) {
+      throw new ValidationError('At least one trigger is required');
+    }
+
+    const prisma = getPrismaClient();
+    const triggerIds = triggers.map((t) => t.triggerId);
+
+    // Check for duplicates
+    const uniqueIds = new Set(triggerIds);
+    if (uniqueIds.size !== triggerIds.length) {
+      throw new ValidationError('Duplicate triggers are not allowed');
+    }
+
+    // Validate all triggers exist
+    const existingTriggers = await prisma.trigger.findMany({
+      where: { id: { in: triggerIds } },
+      select: { id: true, triggerName: true },
+    });
+
+    if (existingTriggers.length !== triggerIds.length) {
+      const foundIds = new Set(existingTriggers.map((t) => t.id));
+      const missingIds = triggerIds.filter((id) => !foundIds.has(id));
+      throw new ValidationError(
+        `Triggers not found: ${missingIds.join(', ')}`
+      );
+    }
+
+    return existingTriggers;
+  }
+
+  /**
+   * Validate that actions exist in database
+   * @private
+   * @param {Array} actions - Array of action objects with actionId
+   * @throws {ValidationError} If any action doesn't exist
+   */
+  async _validateActions(actions) {
+    if (!actions || actions.length === 0) {
+      throw new ValidationError('At least one action is required');
+    }
+
+    const prisma = getPrismaClient();
+    const actionIds = actions.map((a) => a.actionId);
+
+    // Check for duplicates
+    const uniqueIds = new Set(actionIds);
+    if (uniqueIds.size !== actionIds.length) {
+      throw new ValidationError('Duplicate actions are not allowed');
+    }
+
+    // Validate all actions exist
+    const existingActions = await prisma.action.findMany({
+      where: { id: { in: actionIds } },
+      select: { id: true, actionName: true },
+    });
+
+    if (existingActions.length !== actionIds.length) {
+      const foundIds = new Set(existingActions.map((a) => a.id));
+      const missingIds = actionIds.filter((id) => !foundIds.has(id));
+      throw new ValidationError(
+        `Actions not found: ${missingIds.join(', ')}`
+      );
+    }
+
+    return existingActions;
+  }
+
   /**
    * Find all rules with their triggers and actions
    * @param {Object} options - Query options
@@ -14,6 +93,7 @@ class RuleRepository {
    * @returns {Promise<Array>}
    */
   async findAll({ includeInactive = false } = {}) {
+    const prisma = getPrismaClient();
     try {
       const rules = await prisma.rule.findMany({
         where: includeInactive ? {} : { isActive: true },
@@ -44,8 +124,7 @@ class RuleRepository {
 
       return rules;
     } catch (error) {
-      logger.error({ error }, 'Error finding all rules');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findAll' });
     }
   }
 
@@ -53,8 +132,10 @@ class RuleRepository {
    * Find rule by ID with full details
    * @param {string} id - Rule UUID
    * @returns {Promise<Object|null>}
+   * @throws {NotFoundError} If rule doesn't exist
    */
   async findById(id) {
+    const prisma = getPrismaClient();
     try {
       const rule = await prisma.rule.findUnique({
         where: { id },
@@ -86,10 +167,13 @@ class RuleRepository {
         },
       });
 
+      if (!rule) {
+        throw new NotFoundError('Rule', id);
+      }
+
       return rule;
     } catch (error) {
-      logger.error({ error, ruleId: id }, 'Error finding rule by ID');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findById', ruleId: id });
     }
   }
 
@@ -99,6 +183,7 @@ class RuleRepository {
    * @returns {Promise<Array>}
    */
   async findEnabled() {
+    const prisma = getPrismaClient();
     try {
       const rules = await prisma.rule.findMany({
         where: { isActive: true },
@@ -129,8 +214,7 @@ class RuleRepository {
 
       return rules;
     } catch (error) {
-      logger.error({ error }, 'Error finding enabled rules');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findEnabled' });
     }
   }
 
@@ -145,10 +229,16 @@ class RuleRepository {
    * @param {Array} data.triggers - Array of trigger configs
    * @param {Array} data.actions - Array of action configs
    * @returns {Promise<Object>}
+   * @throws {ValidationError} If triggers or actions don't exist
    */
   async create(data) {
+    const prisma = getPrismaClient();
     try {
       const { triggers, actions, ...ruleData } = data;
+
+      // Validate triggers and actions exist before creating
+      await this._validateTriggers(triggers);
+      await this._validateActions(actions);
 
       // Create rule with nested triggers and actions
       const rule = await prisma.rule.create({
@@ -195,8 +285,10 @@ class RuleRepository {
       logger.info({ ruleId: rule.id, ruleName: rule.ruleName }, 'Rule created');
       return rule;
     } catch (error) {
-      logger.error({ error, data }, 'Error creating rule');
-      throw error;
+      handleRepositoryError(error, logger, {
+        method: 'create',
+        ruleName: data.ruleName,
+      });
     }
   }
 
@@ -205,10 +297,21 @@ class RuleRepository {
    * @param {string} id - Rule UUID
    * @param {Object} data - Update data
    * @returns {Promise<Object>}
+   * @throws {NotFoundError} If rule doesn't exist
+   * @throws {ValidationError} If triggers or actions don't exist
    */
   async update(id, data) {
+    const prisma = getPrismaClient();
     try {
       const { triggers, actions, ...ruleData } = data;
+
+      // Validate triggers and actions if they're being updated
+      if (triggers) {
+        await this._validateTriggers(triggers);
+      }
+      if (actions) {
+        await this._validateActions(actions);
+      }
 
       // If triggers or actions are being updated, use a transaction
       if (triggers || actions) {
@@ -307,8 +410,7 @@ class RuleRepository {
         return rule;
       }
     } catch (error) {
-      logger.error({ error, ruleId: id }, 'Error updating rule');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'update', ruleId: id });
     }
   }
 
@@ -316,8 +418,10 @@ class RuleRepository {
    * Delete a rule (cascades to triggers and actions)
    * @param {string} id - Rule UUID
    * @returns {Promise<Object>}
+   * @throws {NotFoundError} If rule doesn't exist
    */
   async delete(id) {
+    const prisma = getPrismaClient();
     try {
       const rule = await prisma.rule.delete({
         where: { id },
@@ -326,8 +430,7 @@ class RuleRepository {
       logger.info({ ruleId: id }, 'Rule deleted');
       return rule;
     } catch (error) {
-      logger.error({ error, ruleId: id }, 'Error deleting rule');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'delete', ruleId: id });
     }
   }
 
@@ -335,8 +438,10 @@ class RuleRepository {
    * Toggle rule enabled/disabled status
    * @param {string} id - Rule UUID
    * @returns {Promise<Object>}
+   * @throws {NotFoundError} If rule doesn't exist
    */
   async toggleEnabled(id) {
+    const prisma = getPrismaClient();
     try {
       // First get current status
       const currentRule = await prisma.rule.findUnique({
@@ -345,7 +450,7 @@ class RuleRepository {
       });
 
       if (!currentRule) {
-        return null;
+        throw new NotFoundError('Rule', id);
       }
 
       // Toggle the status
@@ -380,8 +485,10 @@ class RuleRepository {
       );
       return rule;
     } catch (error) {
-      logger.error({ error, ruleId: id }, 'Error toggling rule status');
-      throw error;
+      handleRepositoryError(error, logger, {
+        method: 'toggleEnabled',
+        ruleId: id,
+      });
     }
   }
 
@@ -392,6 +499,7 @@ class RuleRepository {
    * @returns {Promise<Array>}
    */
   async findByTriggerType(triggerType) {
+    const prisma = getPrismaClient();
     try {
       const rules = await prisma.rule.findMany({
         where: {
@@ -432,8 +540,10 @@ class RuleRepository {
 
       return rules;
     } catch (error) {
-      logger.error({ error, triggerType }, 'Error finding rules by trigger type');
-      throw error;
+      handleRepositoryError(error, logger, {
+        method: 'findByTriggerType',
+        triggerType,
+      });
     }
   }
 
@@ -443,6 +553,7 @@ class RuleRepository {
    * @returns {Promise<Array>}
    */
   async findByService(serviceId) {
+    const prisma = getPrismaClient();
     try {
       const rules = await prisma.rule.findMany({
         where: {
@@ -491,8 +602,10 @@ class RuleRepository {
 
       return rules;
     } catch (error) {
-      logger.error({ error, serviceId }, 'Error finding rules by service');
-      throw error;
+      handleRepositoryError(error, logger, {
+        method: 'findByService',
+        serviceId,
+      });
     }
   }
 }

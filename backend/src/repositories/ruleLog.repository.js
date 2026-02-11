@@ -3,8 +3,12 @@
  * Handles database operations for rule execution logs
  */
 
-const { prisma } = require('../utils/db');
+const { getPrismaClient } = require('../utils/db');
 const logger = require('../utils/logger');
+const {
+  NotFoundError,
+  handleRepositoryError,
+} = require('../utils/errors');
 
 class RuleLogRepository {
   /**
@@ -19,6 +23,7 @@ class RuleLogRepository {
    * @returns {Promise<Object>}
    */
   async create(data) {
+    const prisma = getPrismaClient();
     try {
       const execution = await prisma.ruleExecution.create({
         data: {
@@ -51,8 +56,7 @@ class RuleLogRepository {
 
       return execution;
     } catch (error) {
-      logger.error({ error, data }, 'Error creating execution log');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'create', ruleId: data.ruleId });
     }
   }
 
@@ -63,6 +67,7 @@ class RuleLogRepository {
    * @returns {Promise<Array>}
    */
   async findByRuleId(ruleId, limit = 50) {
+    const prisma = getPrismaClient();
     try {
       const logs = await prisma.ruleExecution.findMany({
         where: { ruleId },
@@ -81,8 +86,7 @@ class RuleLogRepository {
 
       return logs;
     } catch (error) {
-      logger.error({ error, ruleId }, 'Error finding logs by rule ID');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findByRuleId', ruleId });
     }
   }
 
@@ -93,6 +97,7 @@ class RuleLogRepository {
    * @returns {Promise<Array>}
    */
   async findRecent(limit = 100, status = null) {
+    const prisma = getPrismaClient();
     try {
       const logs = await prisma.ruleExecution.findMany({
         where: status ? { status } : {},
@@ -111,8 +116,7 @@ class RuleLogRepository {
 
       return logs;
     } catch (error) {
-      logger.error({ error }, 'Error finding recent logs');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findRecent', limit, status });
     }
   }
 
@@ -123,6 +127,7 @@ class RuleLogRepository {
    * @returns {Promise<Object>}
    */
   async getStats(ruleId, startDate = null) {
+    const prisma = getPrismaClient();
     try {
       const where = {
         ruleId,
@@ -170,8 +175,7 @@ class RuleLogRepository {
         avgExecutionTimeMs: avgExecutionTime._avg.executionTimeMs || 0,
       };
     } catch (error) {
-      logger.error({ error, ruleId }, 'Error getting execution stats');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'getStats', ruleId });
     }
   }
 
@@ -181,6 +185,7 @@ class RuleLogRepository {
    * @returns {Promise<Array>}
    */
   async findRecentFailures(limit = 20) {
+    const prisma = getPrismaClient();
     try {
       const logs = await prisma.ruleExecution.findMany({
         where: { status: 'FAILED' },
@@ -199,8 +204,7 @@ class RuleLogRepository {
 
       return logs;
     } catch (error) {
-      logger.error({ error }, 'Error finding recent failures');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findRecentFailures', limit });
     }
   }
 
@@ -210,6 +214,7 @@ class RuleLogRepository {
    * @returns {Promise<number>} Number of deleted logs
    */
   async deleteOldLogs(beforeDate) {
+    const prisma = getPrismaClient();
     try {
       const result = await prisma.ruleExecution.deleteMany({
         where: {
@@ -226,8 +231,7 @@ class RuleLogRepository {
 
       return result.count;
     } catch (error) {
-      logger.error({ error, beforeDate }, 'Error deleting old logs');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'deleteOldLogs', beforeDate });
     }
   }
 }

@@ -3,8 +3,11 @@
  * Handles database operations for sensor data storage
  */
 
-const { prisma } = require('../utils/db');
+const { getPrismaClient } = require('../utils/db');
 const logger = require('../utils/logger');
+const {
+  handleRepositoryError,
+} = require('../utils/errors');
 
 class SensorDataRepository {
   /**
@@ -18,6 +21,7 @@ class SensorDataRepository {
    * @returns {Promise<Object>}
    */
   async create(data) {
+    const prisma = getPrismaClient();
     try {
       const sensorData = await prisma.sensorData.create({
         data,
@@ -33,8 +37,7 @@ class SensorDataRepository {
 
       return sensorData;
     } catch (error) {
-      logger.error({ error, data }, 'Error storing sensor data');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'create', serviceId: data.serviceId });
     }
   }
 
@@ -48,6 +51,7 @@ class SensorDataRepository {
    * @returns {Promise<Array>}
    */
   async findByService(serviceId, options = {}) {
+    const prisma = getPrismaClient();
     const { limit = 100, startDate, endDate } = options;
 
     try {
@@ -68,8 +72,7 @@ class SensorDataRepository {
 
       return data;
     } catch (error) {
-      logger.error({ error, serviceId }, 'Error finding sensor data by service');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findByService', serviceId });
     }
   }
 
@@ -80,6 +83,7 @@ class SensorDataRepository {
    * @returns {Promise<Array>}
    */
   async findByType(dataType, options = {}) {
+    const prisma = getPrismaClient();
     const { limit = 100, startDate, endDate } = options;
 
     try {
@@ -100,8 +104,7 @@ class SensorDataRepository {
 
       return data;
     } catch (error) {
-      logger.error({ error, dataType }, 'Error finding sensor data by type');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findByType', dataType });
     }
   }
 
@@ -112,6 +115,7 @@ class SensorDataRepository {
    * @returns {Promise<Object|null>}
    */
   async getLatest(serviceId, dataType = null) {
+    const prisma = getPrismaClient();
     try {
       const where = {
         serviceId,
@@ -128,8 +132,7 @@ class SensorDataRepository {
 
       return data;
     } catch (error) {
-      logger.error({ error, serviceId, dataType }, 'Error getting latest sensor data');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'getLatest', serviceId, dataType });
     }
   }
 
@@ -142,6 +145,7 @@ class SensorDataRepository {
    * @returns {Promise<Object>}
    */
   async getStats(serviceId, dataType, startDate, endDate) {
+    const prisma = getPrismaClient();
     try {
       const where = {
         serviceId,
@@ -171,11 +175,7 @@ class SensorDataRepository {
         endDate,
       };
     } catch (error) {
-      logger.error(
-        { error, serviceId, dataType },
-        'Error getting sensor data stats'
-      );
-      throw error;
+      handleRepositoryError(error, logger, { method: 'getStats', serviceId, dataType });
     }
   }
 
@@ -185,6 +185,7 @@ class SensorDataRepository {
    * @returns {Promise<number>} Number of deleted records
    */
   async deleteOldData(beforeDate) {
+    const prisma = getPrismaClient();
     try {
       const result = await prisma.sensorData.deleteMany({
         where: {
@@ -198,8 +199,7 @@ class SensorDataRepository {
 
       return result.count;
     } catch (error) {
-      logger.error({ error, beforeDate }, 'Error deleting old sensor data');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'deleteOldData', beforeDate });
     }
   }
 }

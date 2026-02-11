@@ -3,8 +3,13 @@
  * Handles database operations for services
  */
 
-const { prisma } = require('../utils/db');
+const { getPrismaClient } = require('../utils/db');
 const logger = require('../utils/logger');
+const {
+  NotFoundError,
+  ConflictError,
+  handleRepositoryError,
+} = require('../utils/errors');
 
 class ServiceRepository {
   /**
@@ -14,6 +19,7 @@ class ServiceRepository {
    * @returns {Promise<Array>}
    */
   async findAll({ includeInactive = false } = {}) {
+    const prisma = getPrismaClient();
     try {
       const services = await prisma.service.findMany({
         where: includeInactive ? {} : { isActive: true },
@@ -30,8 +36,7 @@ class ServiceRepository {
 
       return services;
     } catch (error) {
-      logger.error({ error }, 'Error finding all services');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findAll' });
     }
   }
 
@@ -39,8 +44,10 @@ class ServiceRepository {
    * Find service by ID
    * @param {string} id - Service UUID
    * @returns {Promise<Object|null>}
+   * @throws {NotFoundError} If service doesn't exist
    */
   async findById(id) {
+    const prisma = getPrismaClient();
     try {
       const service = await prisma.service.findUnique({
         where: { id },
@@ -50,10 +57,13 @@ class ServiceRepository {
         },
       });
 
+      if (!service) {
+        throw new NotFoundError('Service', id);
+      }
+
       return service;
     } catch (error) {
-      logger.error({ error, serviceId: id }, 'Error finding service by ID');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findById', serviceId: id });
     }
   }
 
@@ -63,6 +73,7 @@ class ServiceRepository {
    * @returns {Promise<Object|null>}
    */
   async findByName(serviceName) {
+    const prisma = getPrismaClient();
     try {
       const service = await prisma.service.findFirst({
         where: { serviceName },
@@ -74,8 +85,7 @@ class ServiceRepository {
 
       return service;
     } catch (error) {
-      logger.error({ error, serviceName }, 'Error finding service by name');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findByName', serviceName });
     }
   }
 
@@ -83,8 +93,10 @@ class ServiceRepository {
    * Create a new service
    * @param {Object} data - Service data
    * @returns {Promise<Object>}
+   * @throws {ConflictError} If service name already exists
    */
   async create(data) {
+    const prisma = getPrismaClient();
     try {
       const service = await prisma.service.create({
         data,
@@ -97,8 +109,7 @@ class ServiceRepository {
       logger.info({ serviceId: service.id, serviceName: service.serviceName }, 'Service created');
       return service;
     } catch (error) {
-      logger.error({ error, data }, 'Error creating service');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'create', serviceName: data.serviceName });
     }
   }
 
@@ -107,8 +118,11 @@ class ServiceRepository {
    * @param {string} id - Service UUID
    * @param {Object} data - Update data
    * @returns {Promise<Object>}
+   * @throws {NotFoundError} If service doesn't exist
+   * @throws {ConflictError} If service name already exists
    */
   async update(id, data) {
+    const prisma = getPrismaClient();
     try {
       const service = await prisma.service.update({
         where: { id },
@@ -122,8 +136,7 @@ class ServiceRepository {
       logger.info({ serviceId: id }, 'Service updated');
       return service;
     } catch (error) {
-      logger.error({ error, serviceId: id }, 'Error updating service');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'update', serviceId: id });
     }
   }
 
@@ -131,8 +144,10 @@ class ServiceRepository {
    * Delete a service
    * @param {string} id - Service UUID
    * @returns {Promise<Object>}
+   * @throws {NotFoundError} If service doesn't exist
    */
   async delete(id) {
+    const prisma = getPrismaClient();
     try {
       const service = await prisma.service.delete({
         where: { id },
@@ -141,8 +156,7 @@ class ServiceRepository {
       logger.info({ serviceId: id }, 'Service deleted');
       return service;
     } catch (error) {
-      logger.error({ error, serviceId: id }, 'Error deleting service');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'delete', serviceId: id });
     }
   }
 
@@ -152,6 +166,7 @@ class ServiceRepository {
    * @returns {Promise<Array>}
    */
   async findByType(serviceType) {
+    const prisma = getPrismaClient();
     try {
       const services = await prisma.service.findMany({
         where: { serviceType, isActive: true },
@@ -163,8 +178,7 @@ class ServiceRepository {
 
       return services;
     } catch (error) {
-      logger.error({ error, serviceType }, 'Error finding services by type');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findByType', serviceType });
     }
   }
 
@@ -173,8 +187,10 @@ class ServiceRepository {
    * @param {string} id - Service UUID
    * @param {string} status - Service status (ACTIVE, INACTIVE, ERROR)
    * @returns {Promise<Object>}
+   * @throws {NotFoundError} If service doesn't exist
    */
   async updateStatus(id, status) {
+    const prisma = getPrismaClient();
     try {
       const service = await prisma.service.update({
         where: { id },
@@ -184,8 +200,7 @@ class ServiceRepository {
       logger.info({ serviceId: id, status }, 'Service status updated');
       return service;
     } catch (error) {
-      logger.error({ error, serviceId: id }, 'Error updating service status');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'updateStatus', serviceId: id, status });
     }
   }
 }

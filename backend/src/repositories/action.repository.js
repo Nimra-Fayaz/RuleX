@@ -3,8 +3,13 @@
  * Handles database operations for actions
  */
 
-const { prisma } = require('../utils/db');
+const { getPrismaClient } = require('../utils/db');
 const logger = require('../utils/logger');
+const {
+  NotFoundError,
+  ConflictError,
+  handleRepositoryError,
+} = require('../utils/errors');
 
 class ActionRepository {
   /**
@@ -14,6 +19,7 @@ class ActionRepository {
    * @returns {Promise<Array>}
    */
   async findAll({ includeInactive = false } = {}) {
+    const prisma = getPrismaClient();
     try {
       const actions = await prisma.action.findMany({
         where: includeInactive ? {} : { isActive: true },
@@ -25,8 +31,7 @@ class ActionRepository {
 
       return actions;
     } catch (error) {
-      logger.error({ error }, 'Error finding all actions');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findAll' });
     }
   }
 
@@ -34,8 +39,10 @@ class ActionRepository {
    * Find action by ID
    * @param {string} id - Action UUID
    * @returns {Promise<Object|null>}
+   * @throws {NotFoundError} If action doesn't exist
    */
   async findById(id) {
+    const prisma = getPrismaClient();
     try {
       const action = await prisma.action.findUnique({
         where: { id },
@@ -44,10 +51,13 @@ class ActionRepository {
         },
       });
 
+      if (!action) {
+        throw new NotFoundError('Action', id);
+      }
+
       return action;
     } catch (error) {
-      logger.error({ error, actionId: id }, 'Error finding action by ID');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findById', actionId: id });
     }
   }
 
@@ -57,6 +67,7 @@ class ActionRepository {
    * @returns {Promise<Array>}
    */
   async findByService(serviceId) {
+    const prisma = getPrismaClient();
     try {
       const actions = await prisma.action.findMany({
         where: { serviceId, isActive: true },
@@ -67,8 +78,7 @@ class ActionRepository {
 
       return actions;
     } catch (error) {
-      logger.error({ error, serviceId }, 'Error finding actions by service');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findByService', serviceId });
     }
   }
 
@@ -78,6 +88,7 @@ class ActionRepository {
    * @returns {Promise<Array>}
    */
   async findByType(actionType) {
+    const prisma = getPrismaClient();
     try {
       const actions = await prisma.action.findMany({
         where: { actionType, isActive: true },
@@ -88,8 +99,7 @@ class ActionRepository {
 
       return actions;
     } catch (error) {
-      logger.error({ error, actionType }, 'Error finding actions by type');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'findByType', actionType });
     }
   }
 
@@ -97,8 +107,10 @@ class ActionRepository {
    * Create a new action
    * @param {Object} data - Action data
    * @returns {Promise<Object>}
+   * @throws {ConflictError} If action name already exists
    */
   async create(data) {
+    const prisma = getPrismaClient();
     try {
       const action = await prisma.action.create({
         data,
@@ -110,8 +122,7 @@ class ActionRepository {
       logger.info({ actionId: action.id, actionName: action.actionName }, 'Action created');
       return action;
     } catch (error) {
-      logger.error({ error, data }, 'Error creating action');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'create', actionName: data.actionName });
     }
   }
 
@@ -120,8 +131,11 @@ class ActionRepository {
    * @param {string} id - Action UUID
    * @param {Object} data - Update data
    * @returns {Promise<Object>}
+   * @throws {NotFoundError} If action doesn't exist
+   * @throws {ConflictError} If action name already exists
    */
   async update(id, data) {
+    const prisma = getPrismaClient();
     try {
       const action = await prisma.action.update({
         where: { id },
@@ -134,8 +148,7 @@ class ActionRepository {
       logger.info({ actionId: id }, 'Action updated');
       return action;
     } catch (error) {
-      logger.error({ error, actionId: id }, 'Error updating action');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'update', actionId: id });
     }
   }
 
@@ -143,8 +156,10 @@ class ActionRepository {
    * Delete an action
    * @param {string} id - Action UUID
    * @returns {Promise<Object>}
+   * @throws {NotFoundError} If action doesn't exist
    */
   async delete(id) {
+    const prisma = getPrismaClient();
     try {
       const action = await prisma.action.delete({
         where: { id },
@@ -153,8 +168,7 @@ class ActionRepository {
       logger.info({ actionId: id }, 'Action deleted');
       return action;
     } catch (error) {
-      logger.error({ error, actionId: id }, 'Error deleting action');
-      throw error;
+      handleRepositoryError(error, logger, { method: 'delete', actionId: id });
     }
   }
 }

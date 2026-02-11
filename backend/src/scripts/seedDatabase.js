@@ -3,10 +3,12 @@
  * Populates database with initial services, triggers, and actions
  */
 
-const { prisma } = require('../utils/db');
+const { getPrismaClient, connectDatabase, disconnectDatabase } = require('../utils/db');
 const logger = require('../utils/logger');
 
 async function seedDatabase() {
+  const prisma = getPrismaClient();
+  
   try {
     logger.info('Starting database seed...');
 
@@ -328,15 +330,16 @@ async function seedDatabase() {
   } catch (error) {
     logger.error({ error }, 'Error seeding database');
     throw error;
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
 // Run if called directly
 if (require.main === module) {
-  seedDatabase()
-    .then((summary) => {
+  (async () => {
+    try {
+      await connectDatabase();
+      const summary = await seedDatabase();
+      
       // eslint-disable-next-line no-console
       console.log('\nDatabase seeded successfully!');
       // eslint-disable-next-line no-console
@@ -347,12 +350,15 @@ if (require.main === module) {
       console.log(`   Actions: ${summary.actions}`);
       // eslint-disable-next-line no-console
       console.log(`   Rules: ${summary.rules}\n`);
+      
+      await disconnectDatabase();
       process.exit(0);
-    })
-    .catch((error) => {
+    } catch (error) {
       console.error('\nError seeding database:', error.message);
+      await disconnectDatabase();
       process.exit(1);
-    });
+    }
+  })();
 }
 
 module.exports = { seedDatabase };
