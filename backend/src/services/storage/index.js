@@ -21,26 +21,25 @@ module.exports = {
     {
       id: 'write_csv',
       name: 'Write to CSV',
-      description: 'Appends data to a CSV file',
+      description: 'Appends data to a CSV file with timestamp',
       actionType: 'WRITE',
-      parameterSchema: {
+      configSchema: {
         type: 'object',
         properties: {
           filename: {
             type: 'string',
             description: 'Name of the CSV file',
             default: 'data.csv',
-            required: true,
           },
           columns: {
             type: 'array',
             description: 'Columns to write (leave empty for all ingredients)',
             items: { type: 'string' },
-            required: false,
           },
         },
         required: ['filename'],
       },
+      accepts: ['temperature', 'humidity', 'timestamp', 'location'],
     },
   ],
 
