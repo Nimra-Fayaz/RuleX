@@ -4,16 +4,22 @@
  */
 
 const asyncHandler = require('../../utils/asyncHandler');
-// const ruleRepository = require('../../repositories/rule.repository');
-// const { NotFoundError } = require('../../utils/errors');
+const ruleRepository = require('../../repositories/rule.repository');
+const { NotFoundError } = require('../../utils/errors');
 
 /**
  * Get all rules
  * GET /api/rules
  */
-exports.getAll = asyncHandler(async (_req, res) => {
-  // TODO: Implement
-  res.json({ data: [], message: 'Not implemented yet' });
+exports.getAll = asyncHandler(async (req, res) => {
+  const includeInactive = req.query.includeInactive === 'true';
+  const rules = await ruleRepository.findAll({ includeInactive });
+
+  res.json({
+    success: true,
+    data: rules,
+    count: rules.length,
+  });
 });
 
 /**
@@ -21,8 +27,16 @@ exports.getAll = asyncHandler(async (_req, res) => {
  * GET /api/rules/:id
  */
 exports.getById = asyncHandler(async (req, res) => {
-  // TODO: Implement
-  res.json({ data: null, id: req.params.id, message: 'Not implemented yet' });
+  const rule = await ruleRepository.findById(req.params.id);
+
+  if (!rule) {
+    throw new NotFoundError(`Rule with ID ${req.params.id} not found`);
+  }
+
+  res.json({
+    success: true,
+    data: rule,
+  });
 });
 
 /**
@@ -30,8 +44,13 @@ exports.getById = asyncHandler(async (req, res) => {
  * POST /api/rules
  */
 exports.create = asyncHandler(async (req, res) => {
-  // TODO: Implement
-  res.status(201).json({ data: req.body, message: 'Not implemented yet' });
+  const rule = await ruleRepository.create(req.body);
+
+  res.status(201).json({
+    success: true,
+    data: rule,
+    message: 'Rule created successfully',
+  });
 });
 
 /**
@@ -39,8 +58,17 @@ exports.create = asyncHandler(async (req, res) => {
  * PUT /api/rules/:id
  */
 exports.update = asyncHandler(async (req, res) => {
-  // TODO: Implement
-  res.json({ data: req.body, id: req.params.id, message: 'Not implemented yet' });
+  const rule = await ruleRepository.update(req.params.id, req.body);
+
+  if (!rule) {
+    throw new NotFoundError(`Rule with ID ${req.params.id} not found`);
+  }
+
+  res.json({
+    success: true,
+    data: rule,
+    message: 'Rule updated successfully',
+  });
 });
 
 /**
@@ -48,7 +76,12 @@ exports.update = asyncHandler(async (req, res) => {
  * DELETE /api/rules/:id
  */
 exports.delete = asyncHandler(async (req, res) => {
-  // TODO: Implement
+  const rule = await ruleRepository.delete(req.params.id);
+
+  if (!rule) {
+    throw new NotFoundError(`Rule with ID ${req.params.id} not found`);
+  }
+
   res.status(204).send();
 });
 
@@ -57,6 +90,15 @@ exports.delete = asyncHandler(async (req, res) => {
  * PATCH /api/rules/:id/toggle
  */
 exports.toggle = asyncHandler(async (req, res) => {
-  // TODO: Implement
-  res.json({ data: null, id: req.params.id, message: 'Not implemented yet' });
+  const rule = await ruleRepository.toggleEnabled(req.params.id);
+
+  if (!rule) {
+    throw new NotFoundError(`Rule with ID ${req.params.id} not found`);
+  }
+
+  res.json({
+    success: true,
+    data: rule,
+    message: `Rule ${rule.isActive ? 'enabled' : 'disabled'} successfully`,
+  });
 });
