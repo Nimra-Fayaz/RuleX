@@ -4,10 +4,12 @@
  */
 
 /**
- * @typedef {'COMMAND' | 'QUERY' | 'WRITE'} ActionType
+ * @typedef {'COMMAND' | 'QUERY' | 'WRITE' | 'NOTIFY' | 'WEBHOOK'} ActionType
  * - COMMAND: Sends a command to a device (turn on/off)
  * - QUERY: Fetches data from a service
  * - WRITE: Writes data to storage (CSV, database)
+ * - NOTIFY: Sends a notification (email, SMS, push)
+ * - WEBHOOK: Sends HTTP request to external service
  */
 
 /**
@@ -41,7 +43,7 @@ const REQUIRED_ACTION_FIELDS = ['id', 'name', 'description', 'configSchema'];
 /**
  * Valid action types
  */
-const VALID_ACTION_TYPES = ['COMMAND', 'QUERY', 'WRITE'];
+const VALID_ACTION_TYPES = ['COMMAND', 'QUERY', 'WRITE', 'NOTIFY', 'WEBHOOK'];
 
 /**
  * Validate an action definition
