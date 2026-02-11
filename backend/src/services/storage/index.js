@@ -22,7 +22,7 @@ module.exports = {
     {
       id: 'write_csv',
       name: 'Write to CSV',
-      description: 'Appends data to a CSV file with timestamp',
+      description: 'Appends trigger data to a CSV file with timestamp',
       actionType: 'WRITE',
       configSchema: {
         type: 'object',
@@ -30,17 +30,19 @@ module.exports = {
           filename: {
             type: 'string',
             description: 'Name of the CSV file',
-            default: 'temperature.csv',
+            default: 'data.csv',
           },
           columns: {
             type: 'array',
-            description: 'Columns to write (default: timestamp, temperature, location)',
+            description:
+              'Columns to write - use trigger field names (e.g., temperature, windSpeed, condition). Leave empty to auto-detect from trigger.',
             items: { type: 'string' },
+            placeholder: '["timestamp", "temperature", "location"]',
           },
         },
         required: ['filename'],
       },
-      accepts: ['temperature', 'humidity', 'timestamp', 'location'],
+      // No 'accepts' - works with ANY trigger data
     },
   ],
 
@@ -65,33 +67,35 @@ module.exports = {
   /**
    * Write data to CSV file
    * @param {Object} config - Action config (filename, columns)
-   * @param {Object} ingredients - Data from trigger
+   * @param {Object} ingredients - Data from ANY trigger
    * @returns {Promise<Object>} Write result
    */
   async writeToCsv(config, ingredients) {
-    const { filename = 'temperature.csv', columns } = config;
+    const { filename = 'data.csv', columns } = config;
 
-    // Prepare data from ingredients
+    // Pass ALL ingredients directly - no hardcoded field mapping
     const data = {
-      temperature: ingredients.temperature ?? ingredients['main.temp'] ?? '',
-      humidity: ingredients.humidity ?? ingredients['main.humidity'] ?? '',
-      location: ingredients.location ?? ingredients.locationName ?? '',
-      condition: ingredients.condition ?? ingredients['weather[0].main'] ?? '',
-      feels_like: ingredients.feels_like ?? ingredients['main.feels_like'] ?? '',
-      ...ingredients, // Include any other ingredients
+      timestamp: new Date().toISOString(),
+      ...ingredients,
     };
+
+    // If no columns specified, auto-detect from ingredients
+    const writeColumns =
+      columns && columns.length > 0
+        ? columns
+        : ['timestamp', ...Object.keys(ingredients).filter((k) => k !== 'timestamp')];
 
     const result = await writeToCSV({
       filename,
       data,
-      columns,
+      columns: writeColumns,
     });
 
     if (result.success) {
       logger.info(
         {
           filename,
-          data: result.rowWritten,
+          columns: writeColumns,
         },
         'CSV write action completed'
       );

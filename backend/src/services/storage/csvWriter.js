@@ -91,15 +91,17 @@ async function writeToCSV({ filename, data, columns }) {
     // Ensure data directory exists
     ensureDirectoryExists(dataDir);
 
-    // Determine columns to write
-    const writeColumns =
-      columns && columns.length > 0 ? columns : ['timestamp', 'temperature', 'location']; // Default columns
-
     // Add timestamp if not present in data
     const writeData = {
       timestamp: new Date().toISOString(),
       ...data,
     };
+
+    // Determine columns to write - auto-detect from data if not specified
+    const writeColumns =
+      columns && columns.length > 0
+        ? columns
+        : Object.keys(writeData).filter((k) => writeData[k] !== undefined && writeData[k] !== '');
 
     // Write headers if file doesn't exist or is empty
     if (!fileHasContent(filePath)) {
