@@ -22,7 +22,7 @@ The focus of this validation was to ensure:
 
 ### Objective
 
-Verify PIR sensor functionality independently of PCB and ESP32.
+Verify PIR sensor functionality independently of PCB and ESP32. 
 
 ### Setup
 
