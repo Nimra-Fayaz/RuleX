@@ -150,7 +150,7 @@ The PIR sensor VCC was moved from 3.3V to VBUS (USB 5V).
 
 
 ### Broken GPIO bypass jumpers
-![Broken GPIO bypass jumpers](images/broken_GPIO_bypass_jumpers.jpg)
+![Broken GPIO bypass jumpers](images/broken_GPIO_bypass_jumpers.jpeg)
 
 ---
 
