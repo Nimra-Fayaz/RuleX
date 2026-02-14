@@ -1,16 +1,21 @@
 /**
  * useRules Hook
- * TanStack Query hook for fetching rules
+ * TanStack Query hook for fetching rules with filtering & pagination
  */
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { queryKeys } from '@/shared/api/queryKeys';
 import { rulesApi } from '@/shared/api/rules.api';
 
-export function useRules() {
+/**
+ * Fetch paginated rules list
+ * @param {Object} params - Filters, search, pagination, sort
+ */
+export function useRules(params = {}) {
   return useQuery({
-    queryKey: queryKeys.rules.all,
-    queryFn: rulesApi.getAll,
+    queryKey: [...queryKeys.rules.all, params],
+    queryFn: () => rulesApi.getAll(params),
+    placeholderData: keepPreviousData,
   });
 }
 

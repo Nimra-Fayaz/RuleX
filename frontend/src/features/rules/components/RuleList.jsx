@@ -1,13 +1,23 @@
 /**
- * Rule List Component
- * Displays list of rules
+ * RuleList Component
+ * Renders a grid of RuleCard components
  */
 
-export default function RuleList({ rules: _rules }) {
-  // TODO: Implement list with RuleCard
+import RuleCard from './RuleCard';
+
+export default function RuleList({ rules, onToggle, onDelete, togglingId, deletingId }) {
   return (
-    <div>
-      <p>Rules list placeholder</p>
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {rules.map((rule) => (
+        <RuleCard
+          key={rule.id}
+          rule={rule}
+          onToggle={onToggle}
+          onDelete={onDelete}
+          isToggling={togglingId === rule.id}
+          isDeleting={deletingId === rule.id}
+        />
+      ))}
     </div>
   );
 }
