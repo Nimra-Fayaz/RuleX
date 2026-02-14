@@ -1,25 +1,37 @@
 /**
  * Rules Controller
- * Handles HTTP requests for rules
+ * Handles HTTP requests for rules.
+ * Delegates all business logic to the rules service layer.
  */
 
 const asyncHandler = require('../../utils/asyncHandler');
-const ruleRepository = require('../../repositories/rule.repository');
-const ruleEngine = require('../../core/ruleEngine');
-const { NotFoundError } = require('../../utils/errors');
+const rulesService = require('../../services/rules.service');
 
 /**
  * Get all rules
  * GET /api/rules
+ *
+ * Query params:
+ *   isActive     - "true" | "false"  (filter by status)
+ *   search       - free-text search on ruleName / description
+ *   priority     - exact priority match
+ *   triggerType  - SCHEDULED | EVENT | CONDITION
+ *   page         - page number (default 1)
+ *   limit        - items per page (default 20, max 100)
+ *   sortBy       - createdAt | updatedAt | ruleName | priority
+ *   sortOrder    - asc | desc (default desc)
  */
 exports.getAll = asyncHandler(async (req, res) => {
-  const includeInactive = req.query.includeInactive === 'true';
-  const rules = await ruleRepository.findAll({ includeInactive });
+  const result = await rulesService.listRules(req.query);
 
   res.json({
     success: true,
-    data: rules,
-    count: rules.length,
+    data: result.data,
+    count: result.data.length,
+    total: result.total,
+    page: result.page,
+    limit: result.limit,
+    totalPages: result.totalPages,
   });
 });
 
@@ -28,11 +40,7 @@ exports.getAll = asyncHandler(async (req, res) => {
  * GET /api/rules/:id
  */
 exports.getById = asyncHandler(async (req, res) => {
-  const rule = await ruleRepository.findById(req.params.id);
-
-  if (!rule) {
-    throw new NotFoundError(`Rule with ID ${req.params.id} not found`);
-  }
+  const rule = await rulesService.getRuleById(req.params.id);
 
   res.json({
     success: true,
@@ -45,10 +53,7 @@ exports.getById = asyncHandler(async (req, res) => {
  * POST /api/rules
  */
 exports.create = asyncHandler(async (req, res) => {
-  const rule = await ruleRepository.create(req.body);
-
-  // Sync with Rule Engine (schedules triggers if needed)
-  await ruleEngine.addOrUpdateRule(rule.id);
+  const rule = await rulesService.createRule(req.body);
 
   res.status(201).json({
     success: true,
@@ -62,14 +67,7 @@ exports.create = asyncHandler(async (req, res) => {
  * PUT /api/rules/:id
  */
 exports.update = asyncHandler(async (req, res) => {
-  const rule = await ruleRepository.update(req.params.id, req.body);
-
-  if (!rule) {
-    throw new NotFoundError(`Rule with ID ${req.params.id} not found`);
-  }
-
-  // Sync with Rule Engine (reschedules triggers if needed)
-  await ruleEngine.addOrUpdateRule(rule.id);
+  const rule = await rulesService.updateRule(req.params.id, req.body);
 
   res.json({
     success: true,
@@ -83,15 +81,7 @@ exports.update = asyncHandler(async (req, res) => {
  * DELETE /api/rules/:id
  */
 exports.delete = asyncHandler(async (req, res) => {
-  const ruleId = req.params.id;
-  const rule = await ruleRepository.delete(ruleId);
-
-  if (!rule) {
-    throw new NotFoundError(`Rule with ID ${ruleId} not found`);
-  }
-
-  // Remove from Rule Engine (unschedules triggers)
-  await ruleEngine.removeRule(ruleId);
+  await rulesService.deleteRule(req.params.id);
 
   res.status(204).send();
 });
@@ -101,14 +91,7 @@ exports.delete = asyncHandler(async (req, res) => {
  * PATCH /api/rules/:id/toggle
  */
 exports.toggle = asyncHandler(async (req, res) => {
-  const rule = await ruleRepository.toggleEnabled(req.params.id);
-
-  if (!rule) {
-    throw new NotFoundError(`Rule with ID ${req.params.id} not found`);
-  }
-
-  // Sync with Rule Engine (schedules/unschedules based on active status)
-  await ruleEngine.addOrUpdateRule(rule.id);
+  const rule = await rulesService.toggleRule(req.params.id);
 
   res.json({
     success: true,
