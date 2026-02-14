@@ -9,10 +9,10 @@ const { NotFoundError, ValidationError, handleRepositoryError } = require('../ut
 
 class RuleRepository {
   /**
-   * Validate that triggers exist in database
+   * Validate that triggers exist, are active, and belong to active services
    * @private
    * @param {Array} triggers - Array of trigger objects with triggerId
-   * @throws {ValidationError} If any trigger doesn't exist
+   * @throws {ValidationError} If any trigger is missing, inactive, or belongs to an inactive service
    */
   async _validateTriggers(triggers) {
     if (!triggers || triggers.length === 0) {
@@ -22,32 +22,55 @@ class RuleRepository {
     const prisma = getPrismaClient();
     const triggerIds = triggers.map((t) => t.triggerId);
 
-    // Check for duplicates
+    // Check for duplicate trigger IDs
     const uniqueIds = new Set(triggerIds);
     if (uniqueIds.size !== triggerIds.length) {
       throw new ValidationError('Duplicate triggers are not allowed');
     }
 
-    // Validate all triggers exist
+    // Fetch triggers with their service status
     const existingTriggers = await prisma.trigger.findMany({
       where: { id: { in: triggerIds } },
-      select: { id: true, triggerName: true },
+      select: {
+        id: true,
+        triggerName: true,
+        isActive: true,
+        parameterSchema: true,
+        service: {
+          select: { id: true, serviceName: true, isActive: true },
+        },
+      },
     });
 
+    // Check all triggers exist
     if (existingTriggers.length !== triggerIds.length) {
       const foundIds = new Set(existingTriggers.map((t) => t.id));
       const missingIds = triggerIds.filter((id) => !foundIds.has(id));
       throw new ValidationError(`Triggers not found: ${missingIds.join(', ')}`);
     }
 
+    // Check triggers are active
+    const inactiveTriggers = existingTriggers.filter((t) => !t.isActive);
+    if (inactiveTriggers.length > 0) {
+      const names = inactiveTriggers.map((t) => t.triggerName).join(', ');
+      throw new ValidationError(`Inactive triggers cannot be used: ${names}`);
+    }
+
+    // Check parent services are active
+    const inactiveServices = existingTriggers.filter((t) => !t.service.isActive);
+    if (inactiveServices.length > 0) {
+      const names = inactiveServices.map((t) => t.service.serviceName).join(', ');
+      throw new ValidationError(`Triggers belong to inactive services: ${names}`);
+    }
+
     return existingTriggers;
   }
 
   /**
-   * Validate that actions exist in database
+   * Validate that actions exist, are active, and belong to active services
    * @private
    * @param {Array} actions - Array of action objects with actionId
-   * @throws {ValidationError} If any action doesn't exist
+   * @throws {ValidationError} If any action is missing, inactive, or belongs to an inactive service
    */
   async _validateActions(actions) {
     if (!actions || actions.length === 0) {
@@ -57,25 +80,67 @@ class RuleRepository {
     const prisma = getPrismaClient();
     const actionIds = actions.map((a) => a.actionId);
 
-    // Check for duplicates
+    // Check for duplicate action IDs
     const uniqueIds = new Set(actionIds);
     if (uniqueIds.size !== actionIds.length) {
       throw new ValidationError('Duplicate actions are not allowed');
     }
 
-    // Validate all actions exist
+    // Fetch actions with their service status
     const existingActions = await prisma.action.findMany({
       where: { id: { in: actionIds } },
-      select: { id: true, actionName: true },
+      select: {
+        id: true,
+        actionName: true,
+        isActive: true,
+        service: {
+          select: { id: true, serviceName: true, isActive: true },
+        },
+      },
     });
 
+    // Check all actions exist
     if (existingActions.length !== actionIds.length) {
       const foundIds = new Set(existingActions.map((a) => a.id));
       const missingIds = actionIds.filter((id) => !foundIds.has(id));
       throw new ValidationError(`Actions not found: ${missingIds.join(', ')}`);
     }
 
+    // Check actions are active
+    const inactiveActions = existingActions.filter((a) => !a.isActive);
+    if (inactiveActions.length > 0) {
+      const names = inactiveActions.map((a) => a.actionName).join(', ');
+      throw new ValidationError(`Inactive actions cannot be used: ${names}`);
+    }
+
+    // Check parent services are active
+    const inactiveServices = existingActions.filter((a) => !a.service.isActive);
+    if (inactiveServices.length > 0) {
+      const names = inactiveServices.map((a) => a.service.serviceName).join(', ');
+      throw new ValidationError(`Actions belong to inactive services: ${names}`);
+    }
+
     return existingActions;
+  }
+
+  /**
+   * Check if a rule name already exists
+   * @param {string} ruleName - Rule name to check
+   * @param {string} [excludeId] - Rule ID to exclude (for updates)
+   * @returns {Promise<boolean>}
+   */
+  async existsByName(ruleName, excludeId = null) {
+    const prisma = getPrismaClient();
+    try {
+      const where = { ruleName };
+      if (excludeId) {
+        where.NOT = { id: excludeId };
+      }
+      const count = await prisma.rule.count({ where });
+      return count > 0;
+    } catch (error) {
+      handleRepositoryError(error, logger, { method: 'existsByName', ruleName });
+    }
   }
 
   /**
