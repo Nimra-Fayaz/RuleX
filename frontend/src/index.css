@@ -1,1 +1,70 @@
 @import 'tailwindcss';
+
+/* ── Dark / Emerald Theme ─────────────────────────────────────── */
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-[#0b0f12] text-slate-100 antialiased;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+/* ── Scrollbar ──────────────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-slate-700/50 rounded-full;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-slate-600;
+}
+
+/* ── Focus ring ─────────────────────────────────────────────────── */
+*:focus-visible {
+  @apply outline-none ring-2 ring-emerald-500/40 ring-offset-2 ring-offset-[#0b0f12];
+}
+
+/* ── Utility classes ────────────────────────────────────────────── */
+
+/* Glass card surface */
+.glass {
+  background: linear-gradient(135deg, rgba(16, 24, 32, 0.8) 0%, rgba(12, 18, 24, 0.6) 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Gradient border trick (use on a wrapper div) */
+.gradient-border {
+  position: relative;
+  border-radius: 1rem;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(6, 78, 59, 0.05) 100%);
+  padding: 1px;
+}
+.gradient-border > * {
+  border-radius: calc(1rem - 1px);
+}
+
+/* Subtle glow behind accent elements */
+.glow-emerald {
+  box-shadow:
+    0 0 20px rgba(16, 185, 129, 0.15),
+    0 0 60px rgba(16, 185, 129, 0.05);
+}
+
+/* Animated gradient shimmer for loading */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.shimmer {
+  background: linear-gradient(90deg, transparent 25%, rgba(255,255,255,0.03) 50%, transparent 75%);
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite;
+}
