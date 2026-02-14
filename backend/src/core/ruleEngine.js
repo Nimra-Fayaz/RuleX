@@ -1,21 +1,46 @@
 /**
- * Rule Engine
- * Manages rule lifecycle: loads rules from DB, schedules time-based triggers,
- * and orchestrates rule execution via the Rule Executor
+ * Rule Engine (Singleton)
+ * Central manager for rule lifecycle: loading, caching, scheduling, and execution.
+ *
+ * Responsibilities:
+ * - Loads active rules from the database into an in-memory cache
+ * - Registers time-based (SCHEDULED) triggers with the scheduler
+ * - Keeps cache in sync when rules are created/updated/deleted via API
+ * - Tracks execution metrics and lifecycle events
+ * - Provides status/health information for admin endpoints
  */
 
 const { prisma } = require('../utils/db');
+const { EventEmitter } = require('events');
 const logger = require('../utils/logger');
 const ruleExecutor = require('./ruleExecutor');
 const serviceRegistry = require('./serviceRegistry');
 
-class RuleEngine {
+/** Common Prisma include for loading a full rule */
+const RULE_INCLUDE = {
+  triggers: {
+    include: {
+      trigger: { include: { service: true } },
+    },
+    orderBy: { triggerOrder: 'asc' },
+  },
+  actions: {
+    include: {
+      action: { include: { service: true } },
+    },
+    orderBy: { executionOrder: 'asc' },
+  },
+};
+
+class RuleEngine extends EventEmitter {
   constructor() {
-    /** @type {Map<string, Object>} In-memory rule cache: ruleId -> rule */
+    super();
+
+    /** @type {Map<string, Object>} In-memory rule cache */
     this.rules = new Map();
     this.initialized = false;
 
-    /** Simple metrics */
+    /** Execution and lifecycle metrics */
     this._metrics = {
       totalExecutions: 0,
       successfulExecutions: 0,
@@ -25,6 +50,8 @@ class RuleEngine {
       lastReloadAt: null,
     };
   }
+
+  // ─── Initialization ────────────────────────────────────
 
   /**
    * Initialize the rule engine on server start
@@ -39,21 +66,28 @@ class RuleEngine {
     logger.info('Initializing Rule Engine...');
 
     try {
-      await this.loadRules();
-      await this.registerScheduledTriggers();
+      const ruleCount = await this.loadRules();
+      const scheduledCount = await this.registerScheduledTriggers();
 
       this.initialized = true;
       this._metrics.initializedAt = new Date().toISOString();
 
-      logger.info({ ruleCount: this.rules.size }, 'Rule Engine initialized successfully');
+      this.emit('initialized', { ruleCount, scheduledCount });
+
+      logger.info(
+        { ruleCount, scheduledCount },
+        'Rule Engine initialized successfully'
+      );
     } catch (error) {
       logger.error({ error: error.message }, 'Failed to initialize Rule Engine');
       throw error;
     }
   }
 
+  // ─── Rule loading ──────────────────────────────────────
+
   /**
-   * Load all active rules from the database into memory
+   * Load all active rules from the database into memory cache
    * @returns {Promise<number>} Number of rules loaded
    */
   async loadRules() {
@@ -61,20 +95,7 @@ class RuleEngine {
 
     const rules = await prisma.rule.findMany({
       where: { isActive: true },
-      include: {
-        triggers: {
-          include: {
-            trigger: { include: { service: true } },
-          },
-          orderBy: { triggerOrder: 'asc' },
-        },
-        actions: {
-          include: {
-            action: { include: { service: true } },
-          },
-          orderBy: { executionOrder: 'asc' },
-        },
-      },
+      include: RULE_INCLUDE,
       orderBy: { priority: 'desc' },
     });
 
@@ -83,64 +104,69 @@ class RuleEngine {
       this.rules.set(rule.id, rule);
     }
 
+    this.emit('rules:loaded', { count: rules.length });
     logger.info({ count: rules.length }, 'Rules loaded from database');
     return rules.length;
   }
 
   /**
-   * Reload all rules: unschedule, refresh from DB, re-register triggers
+   * Reload rules: unschedule all, reload from DB, re-register triggers
+   * Call this when bulk changes have been made
    */
   async reloadRules() {
     logger.info('Reloading rules...');
 
     await this.unscheduleAllTriggers();
-    await this.loadRules();
-    await this.registerScheduledTriggers();
+    const ruleCount = await this.loadRules();
+    const scheduledCount = await this.registerScheduledTriggers();
 
     this._metrics.lastReloadAt = new Date().toISOString();
+    this.emit('rules:reloaded', { ruleCount, scheduledCount });
 
-    logger.info({ ruleCount: this.rules.size }, 'Rules reloaded successfully');
+    logger.info({ ruleCount, scheduledCount }, 'Rules reloaded successfully');
   }
 
+  // ─── Trigger scheduling ────────────────────────────────
+
   /**
-   * Register all time-based (SCHEDULED) triggers with the Time Service queue
+   * Register all SCHEDULED triggers with the Time Service
    * @returns {Promise<number>} Number of triggers registered
    */
   async registerScheduledTriggers() {
-    const timeService = serviceRegistry.getService('time');
-    if (!timeService) {
-      logger.warn('Time Service not available, skipping scheduled trigger registration');
-      return 0;
-    }
+    const timeService = this._getTimeService();
+    if (!timeService) return 0;
 
     let scheduledCount = 0;
+    const errors = [];
 
     for (const [ruleId, rule] of this.rules) {
       for (const ruleTrigger of rule.triggers) {
-        const { trigger, triggerConfig } = ruleTrigger;
-
-        if (trigger.triggerType !== 'SCHEDULED') continue;
+        if (ruleTrigger.trigger.triggerType !== 'SCHEDULED') continue;
 
         try {
-          const triggerDef = timeService.triggers?.find(
-            (t) => t.id === trigger.triggerName.toLowerCase()
-          );
-
-          if (triggerDef && typeof timeService.scheduleRule === 'function') {
-            await timeService.scheduleRule(ruleId, triggerDef, triggerConfig);
+          const scheduled = await this._scheduleOneTrigger(timeService, ruleId, ruleTrigger);
+          if (scheduled) {
             scheduledCount++;
             logger.debug(
-              { ruleId, ruleName: rule.ruleName, triggerId: triggerDef.id },
+              { ruleId, ruleName: rule.ruleName, triggerId: ruleTrigger.trigger.triggerName },
               'Scheduled trigger registered'
             );
           }
         } catch (error) {
+          errors.push({ ruleId, trigger: ruleTrigger.trigger.triggerName, error: error.message });
           logger.error(
-            { ruleId, trigger: trigger.triggerName, error: error.message },
+            { ruleId, trigger: ruleTrigger.trigger.triggerName, error: error.message },
             'Failed to register scheduled trigger'
           );
         }
       }
+    }
+
+    if (errors.length > 0) {
+      logger.warn(
+        { scheduledCount, errorCount: errors.length },
+        'Some triggers failed to register'
+      );
     }
 
     logger.info({ scheduledCount }, 'Scheduled triggers registered');
@@ -151,24 +177,28 @@ class RuleEngine {
    * Unschedule all triggers for all loaded rules
    */
   async unscheduleAllTriggers() {
-    const timeService = serviceRegistry.getService('time');
-    if (!timeService || typeof timeService.unscheduleRule !== 'function') return;
+    const timeService = this._getTimeService();
+    if (!timeService) return;
 
+    const errors = [];
     for (const ruleId of this.rules.keys()) {
       try {
         await timeService.unscheduleRule(ruleId);
       } catch (error) {
+        errors.push({ ruleId, error: error.message });
         logger.warn({ ruleId, error: error.message }, 'Failed to unschedule rule');
       }
     }
 
-    logger.debug('All triggers unscheduled');
+    logger.debug({ errorCount: errors.length }, 'All triggers unscheduled');
   }
+
+  // ─── Rule execution ────────────────────────────────────
 
   /**
    * Execute a rule by ID (delegates to ruleExecutor)
    * @param {string} ruleId - Rule UUID
-   * @param {Object} [triggerData] - Optional trigger data to pass
+   * @param {Object} [triggerData] - Optional trigger data
    * @returns {Promise<Object>} Execution result
    */
   async executeRule(ruleId, triggerData = {}) {
@@ -177,21 +207,93 @@ class RuleEngine {
 
     try {
       const result = await ruleExecutor.executeRule(ruleId, triggerData);
+
       if (result.success) {
         this._metrics.successfulExecutions++;
       } else {
         this._metrics.failedExecutions++;
       }
+
+      this.emit('rule:executed', { ruleId, success: result.success });
       return result;
     } catch (error) {
       this._metrics.failedExecutions++;
+      this.emit('rule:executed', { ruleId, success: false, error: error.message });
       throw error;
     }
   }
 
+  // ─── Single-rule operations (used by API controllers) ──
+
+  /**
+   * Sync a single rule: fetch from DB, update cache, reschedule triggers
+   * Called when a rule is created or updated via the API
+   * @param {string} ruleId - Rule UUID
+   */
+  async addOrUpdateRule(ruleId) {
+    const rule = await prisma.rule.findUnique({
+      where: { id: ruleId },
+      include: RULE_INCLUDE,
+    });
+
+    if (!rule) {
+      await this.removeRule(ruleId);
+      return;
+    }
+
+    // Always unschedule first
+    const timeService = this._getTimeService();
+    if (timeService) {
+      await timeService.unscheduleRule(ruleId);
+    }
+
+    if (rule.isActive) {
+      this.rules.set(ruleId, rule);
+
+      // Schedule triggers for the active rule
+      if (timeService) {
+        for (const ruleTrigger of rule.triggers) {
+          if (ruleTrigger.trigger.triggerType !== 'SCHEDULED') continue;
+          try {
+            await this._scheduleOneTrigger(timeService, ruleId, ruleTrigger);
+          } catch (error) {
+            logger.error(
+              { ruleId, trigger: ruleTrigger.trigger.triggerName, error: error.message },
+              'Failed to schedule trigger for updated rule'
+            );
+          }
+        }
+      }
+
+      this.emit('rule:updated', { ruleId, ruleName: rule.ruleName, isActive: true });
+      logger.info({ ruleId, ruleName: rule.ruleName }, 'Rule added/updated in engine');
+    } else {
+      this.rules.delete(ruleId);
+      this.emit('rule:updated', { ruleId, isActive: false });
+      logger.info({ ruleId }, 'Inactive rule removed from engine');
+    }
+  }
+
+  /**
+   * Remove a rule from memory and unschedule all its triggers
+   * @param {string} ruleId - Rule UUID
+   */
+  async removeRule(ruleId) {
+    const timeService = this._getTimeService();
+    if (timeService) {
+      await timeService.unscheduleRule(ruleId);
+    }
+
+    this.rules.delete(ruleId);
+    this.emit('rule:removed', { ruleId });
+    logger.info({ ruleId }, 'Rule removed from engine');
+  }
+
+  // ─── Query methods ─────────────────────────────────────
+
   /**
    * Get a rule from the in-memory cache
-   * @param {string} ruleId - Rule UUID
+   * @param {string} ruleId
    * @returns {Object|undefined}
    */
   getRule(ruleId) {
@@ -207,72 +309,32 @@ class RuleEngine {
   }
 
   /**
-   * Add or update a single rule in memory and reschedule its triggers
-   * Called when a rule is created/updated via the API
-   * @param {string} ruleId - Rule UUID
+   * Find rules that use a specific service
+   * @param {string} serviceName - Service name to filter by
+   * @returns {Array} Matching rules
    */
-  async addOrUpdateRule(ruleId) {
-    const rule = await prisma.rule.findUnique({
-      where: { id: ruleId },
-      include: {
-        triggers: {
-          include: {
-            trigger: { include: { service: true } },
-          },
-          orderBy: { triggerOrder: 'asc' },
-        },
-        actions: {
-          include: {
-            action: { include: { service: true } },
-          },
-          orderBy: { executionOrder: 'asc' },
-        },
-      },
-    });
-
-    if (!rule) {
-      await this.removeRule(ruleId);
-      return;
-    }
-
-    // Always unschedule first
-    await this._unscheduleRule(ruleId);
-
-    if (rule.isActive) {
-      this.rules.set(ruleId, rule);
-      await this._scheduleRuleTriggers(ruleId, rule);
-      logger.info({ ruleId, ruleName: rule.ruleName }, 'Rule added/updated in engine');
-    } else {
-      this.rules.delete(ruleId);
-      logger.info({ ruleId }, 'Inactive rule removed from engine');
-    }
+  findRulesByService(serviceName) {
+    const lowerName = serviceName.toLowerCase();
+    return this.getAllRules().filter(
+      (rule) =>
+        rule.triggers.some((rt) => rt.trigger.service.serviceName.toLowerCase() === lowerName) ||
+        rule.actions.some((ra) => ra.action.service.serviceName.toLowerCase() === lowerName)
+    );
   }
 
   /**
-   * Remove a rule from memory and unschedule its triggers
-   * @param {string} ruleId - Rule UUID
+   * Check if a rule exists in the cache
+   * @param {string} ruleId
+   * @returns {boolean}
    */
-  async removeRule(ruleId) {
-    await this._unscheduleRule(ruleId);
-    this.rules.delete(ruleId);
-    logger.info({ ruleId }, 'Rule removed from engine');
+  hasRule(ruleId) {
+    return this.rules.has(ruleId);
   }
 
-  /**
-   * Shutdown the rule engine gracefully
-   */
-  async shutdown() {
-    logger.info('Shutting down Rule Engine...');
-
-    await this.unscheduleAllTriggers();
-    this.rules.clear();
-    this.initialized = false;
-
-    logger.info('Rule Engine shutdown complete');
-  }
+  // ─── Status & metrics ──────────────────────────────────
 
   /**
-   * Get engine status and metrics
+   * Get engine status, metrics, and loaded rules summary
    * @returns {Object}
    */
   getStatus() {
@@ -284,55 +346,63 @@ class RuleEngine {
         id: r.id,
         name: r.ruleName,
         isActive: r.isActive,
+        priority: r.priority,
         triggerCount: r.triggers?.length || 0,
         actionCount: r.actions?.length || 0,
       })),
     };
   }
 
+  // ─── Shutdown ──────────────────────────────────────────
+
+  /**
+   * Gracefully shutdown: unschedule all triggers and clear cache
+   */
+  async shutdown() {
+    logger.info('Shutting down Rule Engine...');
+
+    await this.unscheduleAllTriggers();
+    this.rules.clear();
+    this.initialized = false;
+
+    this.emit('shutdown');
+    logger.info('Rule Engine shutdown complete');
+  }
+
   // ─── Private helpers ───────────────────────────────────
 
   /**
-   * Unschedule a single rule's triggers
-   * @param {string} ruleId
+   * Get the Time Service from registry (or null if unavailable)
+   * @returns {Object|null}
    * @private
    */
-  async _unscheduleRule(ruleId) {
+  _getTimeService() {
     const timeService = serviceRegistry.getService('time');
-    if (timeService && typeof timeService.unscheduleRule === 'function') {
-      await timeService.unscheduleRule(ruleId);
+    if (!timeService || typeof timeService.scheduleRule !== 'function') {
+      return null;
     }
+    return timeService;
   }
 
   /**
-   * Schedule all time-based triggers for a single rule
+   * Schedule a single trigger for a rule
+   * @param {Object} timeService
    * @param {string} ruleId
-   * @param {Object} rule
+   * @param {Object} ruleTrigger
+   * @returns {Promise<boolean>} true if scheduled
    * @private
    */
-  async _scheduleRuleTriggers(ruleId, rule) {
-    const timeService = serviceRegistry.getService('time');
-    if (!timeService) return;
+  async _scheduleOneTrigger(timeService, ruleId, ruleTrigger) {
+    const { trigger, triggerConfig } = ruleTrigger;
 
-    for (const ruleTrigger of rule.triggers) {
-      const { trigger, triggerConfig } = ruleTrigger;
-      if (trigger.triggerType !== 'SCHEDULED') continue;
+    const triggerDef = timeService.triggers?.find(
+      (t) => t.id === trigger.triggerName.toLowerCase()
+    );
 
-      const triggerDef = timeService.triggers?.find(
-        (t) => t.id === trigger.triggerName.toLowerCase()
-      );
+    if (!triggerDef) return false;
 
-      if (triggerDef && typeof timeService.scheduleRule === 'function') {
-        try {
-          await timeService.scheduleRule(ruleId, triggerDef, triggerConfig);
-        } catch (error) {
-          logger.error(
-            { ruleId, trigger: triggerDef.id, error: error.message },
-            'Failed to schedule trigger for rule'
-          );
-        }
-      }
-    }
+    await timeService.scheduleRule(ruleId, triggerDef, triggerConfig);
+    return true;
   }
 }
 
