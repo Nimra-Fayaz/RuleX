@@ -7,7 +7,7 @@ const { validateTriggers } = require('./trigger.interface');
 const { validateActions } = require('./action.interface');
 
 /**
- * @typedef {'WEATHER' | 'HEATING' | 'STORAGE' | 'TIME' | 'PRESENCE'} ServiceType
+ * @typedef {'WEATHER' | 'HEATING' | 'STORAGE' | 'TIME' | 'PRESENCE' | 'NOTIFICATION'} ServiceType
  */
 
 /**
@@ -36,7 +36,7 @@ const REQUIRED_SERVICE_FIELDS = ['id', 'name', 'description', 'serviceType', 'pr
 /**
  * Valid service types
  */
-const VALID_SERVICE_TYPES = ['WEATHER', 'HEATING', 'STORAGE', 'TIME', 'PRESENCE'];
+const VALID_SERVICE_TYPES = ['WEATHER', 'HEATING', 'STORAGE', 'TIME', 'PRESENCE', 'NOTIFICATION'];
 
 /**
  * Valid protocols

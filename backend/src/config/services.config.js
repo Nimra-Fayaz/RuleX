@@ -31,6 +31,21 @@ const servicesConfig = {
     mqttPassword: process.env.MQTT_PASSWORD || '',
     commandTopic: process.env.HEATING_COMMAND_TOPIC || 'heating/command',
   },
+
+  // Notification Service - Email & Webhooks
+  notification: {
+    smtp: {
+      host: process.env.SMTP_HOST || '',
+      port: parseInt(process.env.SMTP_PORT, 10) || 587,
+      secure: process.env.SMTP_SECURE === 'true',
+      user: process.env.SMTP_USER || '',
+      pass: process.env.SMTP_PASS || '',
+      from: process.env.SMTP_FROM || process.env.SMTP_USER || '',
+    },
+    webhook: {
+      defaultTimeout: parseInt(process.env.WEBHOOK_DEFAULT_TIMEOUT, 10) || 10000,
+    },
+  },
 };
 
 /**
@@ -113,6 +128,8 @@ function isServiceConfigured(serviceName) {
       return !!config.mqttBrokerUrl;
     case 'storage':
       return !!config.csvOutputPath;
+    case 'notification':
+      return !!(config.smtp?.host || true); // Webhook works without SMTP
     default:
       return true;
   }
