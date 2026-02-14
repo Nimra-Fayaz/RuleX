@@ -34,13 +34,12 @@ module.exports = {
       name: 'Presence detected',
       description: 'Fires when ESP32 sends presence detection via HTTP',
       triggerType: 'EVENT',
-      parameterSchema: {
+      configSchema: {
         type: 'object',
         properties: {
           zone: {
             type: 'string',
-            description: 'Zone/room identifier',
-            required: false,
+            description: 'Zone/room identifier (optional filter)',
           },
         },
         required: [],
@@ -52,14 +51,15 @@ module.exports = {
       name: 'No presence for duration',
       description: 'Fires when no presence detected for specified duration',
       triggerType: 'CONDITION',
-      parameterSchema: {
+      configSchema: {
         type: 'object',
         properties: {
           duration_minutes: {
             type: 'number',
             description: 'Duration in minutes without presence',
             default: 60,
-            required: true,
+            minimum: 1,
+            maximum: 1440,
           },
         },
         required: ['duration_minutes'],
@@ -74,13 +74,12 @@ module.exports = {
       name: 'Turn heating on',
       description: 'Publishes MQTT command to turn heating on',
       actionType: 'COMMAND',
-      parameterSchema: {
+      configSchema: {
         type: 'object',
         properties: {
           zone: {
             type: 'string',
             description: 'Zone/room to heat (optional)',
-            required: false,
           },
         },
         required: [],
@@ -91,13 +90,12 @@ module.exports = {
       name: 'Turn heating off',
       description: 'Publishes MQTT command to turn heating off',
       actionType: 'COMMAND',
-      parameterSchema: {
+      configSchema: {
         type: 'object',
         properties: {
           zone: {
             type: 'string',
             description: 'Zone/room to stop heating (optional)',
-            required: false,
           },
         },
         required: [],
