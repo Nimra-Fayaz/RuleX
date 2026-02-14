@@ -8,21 +8,36 @@ const { getConnection } = require('./connection');
 const logger = require('../utils/logger');
 
 const QUEUE_NAME = 'rule-execution';
+const JOB_PREFIX = 'rule';
+
+/** Configurable job retention from env */
+const COMPLETED_JOB_RETENTION = parseInt(process.env.QUEUE_COMPLETED_RETENTION, 10) || 100;
+const FAILED_JOB_RETENTION = parseInt(process.env.QUEUE_FAILED_RETENTION, 10) || 50;
+const MAX_ATTEMPTS = parseInt(process.env.QUEUE_MAX_ATTEMPTS, 10) || 3;
 
 let queue = null;
 
 /**
- * Get or create the rule execution queue
- * @returns {Queue} BullMQ Queue
+ * Build a consistent job ID for a rule
+ * @param {string} ruleId - Rule UUID
+ * @returns {string} Job ID
+ */
+function buildJobId(ruleId) {
+  return `${JOB_PREFIX}-${ruleId}`;
+}
+
+/**
+ * Get or create the rule execution queue (singleton)
+ * @returns {Queue} BullMQ Queue instance
  */
 function getQueue() {
   if (!queue) {
     queue = new Queue(QUEUE_NAME, {
       connection: getConnection(),
       defaultJobOptions: {
-        removeOnComplete: { count: 100 }, // Keep last 100 completed jobs
-        removeOnFail: { count: 50 }, // Keep last 50 failed jobs
-        attempts: 3,
+        removeOnComplete: { count: COMPLETED_JOB_RETENTION },
+        removeOnFail: { count: FAILED_JOB_RETENTION },
+        attempts: MAX_ATTEMPTS,
         backoff: {
           type: 'exponential',
           delay: 1000,
@@ -30,7 +45,15 @@ function getQueue() {
       },
     });
 
-    logger.info({ queueName: QUEUE_NAME }, 'Rule queue initialized');
+    logger.info(
+      {
+        queueName: QUEUE_NAME,
+        completedRetention: COMPLETED_JOB_RETENTION,
+        failedRetention: FAILED_JOB_RETENTION,
+        maxAttempts: MAX_ATTEMPTS,
+      },
+      'Rule queue initialized'
+    );
   }
   return queue;
 }
@@ -45,9 +68,9 @@ function getQueue() {
  */
 async function scheduleRule({ ruleId, scheduleType, scheduleConfig }) {
   const q = getQueue();
-  const jobId = `rule-${ruleId}`;
+  const jobId = buildJobId(ruleId);
 
-  // Remove existing schedule for this rule
+  // Remove any existing schedule for this rule first
   await removeRuleSchedule(ruleId);
 
   const jobData = {
@@ -60,17 +83,13 @@ async function scheduleRule({ ruleId, scheduleType, scheduleConfig }) {
 
   switch (scheduleType) {
     case 'interval':
-      // Every X milliseconds
       job = await q.add('execute', jobData, {
-        repeat: {
-          every: scheduleConfig.intervalMs,
-        },
+        repeat: { every: scheduleConfig.intervalMs },
         jobId,
       });
       break;
 
     case 'cron':
-      // Cron expression
       job = await q.add('execute', jobData, {
         repeat: {
           pattern: scheduleConfig.cron,
@@ -81,10 +100,9 @@ async function scheduleRule({ ruleId, scheduleType, scheduleConfig }) {
       break;
 
     case 'once':
-      // One-time delayed execution
       job = await q.add('execute', jobData, {
         delay: scheduleConfig.delayMs,
-        jobId: `${jobId}-${Date.now()}`,
+        jobId: `${jobId}-once-${Date.now()}`,
       });
       break;
 
@@ -92,34 +110,33 @@ async function scheduleRule({ ruleId, scheduleType, scheduleConfig }) {
       throw new Error(`Unknown schedule type: ${scheduleType}`);
   }
 
-  logger.info(
-    {
-      ruleId,
-      scheduleType,
-      jobId: job.id,
-    },
-    'Rule scheduled'
-  );
+  logger.info({ ruleId, scheduleType, jobId: job.id }, 'Rule scheduled successfully');
 
   return job.id;
 }
 
 /**
- * Remove a rule's schedule
+ * Remove all scheduled jobs for a rule
  * @param {string} ruleId - Rule ID
  */
 async function removeRuleSchedule(ruleId) {
   const q = getQueue();
-  const jobId = `rule-${ruleId}`;
+  const jobId = buildJobId(ruleId);
 
   try {
-    // Remove repeatable jobs
     const repeatableJobs = await q.getRepeatableJobs();
+    let removedCount = 0;
+
     for (const job of repeatableJobs) {
       if (job.id === jobId || job.key.includes(jobId)) {
         await q.removeRepeatableByKey(job.key);
+        removedCount++;
         logger.debug({ ruleId, jobKey: job.key }, 'Removed repeatable job');
       }
+    }
+
+    if (removedCount > 0) {
+      logger.info({ ruleId, removedCount }, 'Rule schedule(s) removed');
     }
   } catch (error) {
     logger.warn({ ruleId, error: error.message }, 'Error removing rule schedule');
@@ -127,40 +144,78 @@ async function removeRuleSchedule(ruleId) {
 }
 
 /**
- * Get all scheduled rules
- * @returns {Promise<Array>} List of scheduled jobs
+ * Get all scheduled (repeatable) rules
+ * @returns {Promise<Array>} List of scheduled jobs with metadata
  */
 async function getScheduledRules() {
   const q = getQueue();
   const repeatableJobs = await q.getRepeatableJobs();
+
   return repeatableJobs.map((job) => ({
     id: job.id,
     key: job.key,
-    pattern: job.pattern,
-    every: job.every,
-    next: job.next,
+    pattern: job.pattern || null,
+    every: job.every || null,
+    next: job.next ? new Date(job.next).toISOString() : null,
   }));
 }
 
 /**
- * Get queue stats
+ * Get comprehensive queue statistics
  * @returns {Promise<Object>} Queue statistics
  */
 async function getQueueStats() {
   const q = getQueue();
-  const [waiting, active, completed, failed, delayed] = await Promise.all([
+
+  const [waiting, active, completed, failed, delayed, repeatableJobs] = await Promise.all([
     q.getWaitingCount(),
     q.getActiveCount(),
     q.getCompletedCount(),
     q.getFailedCount(),
     q.getDelayedCount(),
+    q.getRepeatableJobs(),
   ]);
 
-  return { waiting, active, completed, failed, delayed };
+  return {
+    waiting,
+    active,
+    completed,
+    failed,
+    delayed,
+    scheduledRules: repeatableJobs.length,
+    isPaused: await q.isPaused(),
+  };
 }
 
 /**
- * Close the queue
+ * Pause the queue (no new jobs will be processed)
+ */
+async function pauseQueue() {
+  const q = getQueue();
+  await q.pause();
+  logger.info('Rule queue paused');
+}
+
+/**
+ * Resume the queue
+ */
+async function resumeQueue() {
+  const q = getQueue();
+  await q.resume();
+  logger.info('Rule queue resumed');
+}
+
+/**
+ * Drain the queue (remove all waiting and delayed jobs)
+ */
+async function drainQueue() {
+  const q = getQueue();
+  await q.drain();
+  logger.info('Rule queue drained');
+}
+
+/**
+ * Close the queue gracefully
  */
 async function closeQueue() {
   if (queue) {
@@ -176,5 +231,9 @@ module.exports = {
   removeRuleSchedule,
   getScheduledRules,
   getQueueStats,
+  pauseQueue,
+  resumeQueue,
+  drainQueue,
   closeQueue,
+  buildJobId,
 };

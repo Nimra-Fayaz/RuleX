@@ -1,6 +1,6 @@
 /**
  * Admin Routes
- * Bull Board dashboard and admin endpoints
+ * Bull Board dashboard, system status, and admin management endpoints
  */
 
 const express = require('express');
@@ -9,14 +9,15 @@ const { createBullBoard } = require('@bull-board/api');
 const { BullMQAdapter } = require('@bull-board/api/bullMQAdapter');
 const { ExpressAdapter } = require('@bull-board/express');
 const { getQueue } = require('../queues/ruleQueue');
-const { getWorkerStatus } = require('../workers/ruleWorker');
+const { getWorkerStatus, resetMetrics } = require('../workers/ruleWorker');
+const { healthCheck: redisHealthCheck, getConnectionState } = require('../queues/connection');
 const logger = require('../utils/logger');
 
 let serverAdapter = null;
 
 /**
- * Initialize Bull Board
- * @returns {ExpressAdapter} Express adapter for Bull Board
+ * Initialize Bull Board dashboard
+ * @returns {ExpressAdapter} Express adapter for Bull Board UI
  */
 function initBullBoard() {
   if (serverAdapter) {
@@ -34,24 +35,28 @@ function initBullBoard() {
   });
 
   logger.info('Bull Board initialized at /admin/queues');
-
   return serverAdapter;
 }
 
 /**
  * GET /admin/status
- * Get system status
+ * Get comprehensive system status (worker, queue, redis, engine)
  */
 router.get('/status', async (req, res) => {
   try {
-    const workerStatus = getWorkerStatus();
     const timeService = require('../services/time');
     const ruleEngine = require('../core/ruleEngine');
-    const queueStats = await timeService.getStats();
-    const engineStatus = ruleEngine.getStatus();
+
+    const [workerStatus, queueStats, redisStatus, engineStatus] = await Promise.all([
+      getWorkerStatus(),
+      timeService.getStats(),
+      redisHealthCheck(),
+      ruleEngine.getStatus(),
+    ]);
 
     res.json({
-      status: 'healthy',
+      status: redisStatus.healthy ? 'healthy' : 'degraded',
+      redis: redisStatus,
       worker: workerStatus,
       queue: queueStats,
       ruleEngine: engineStatus,
@@ -62,12 +67,37 @@ router.get('/status', async (req, res) => {
     res.status(500).json({
       status: 'error',
       error: error.message,
+      timestamp: new Date().toISOString(),
     });
   }
 });
 
 /**
- * Setup Bull Board routes
+ * GET /admin/redis
+ * Get Redis connection details and health
+ */
+router.get('/redis', async (req, res) => {
+  try {
+    const health = await redisHealthCheck();
+    const state = getConnectionState();
+
+    res.json({ ...health, ...state });
+  } catch (error) {
+    res.status(500).json({ healthy: false, error: error.message });
+  }
+});
+
+/**
+ * POST /admin/metrics/reset
+ * Reset worker execution metrics
+ */
+router.post('/metrics/reset', (req, res) => {
+  resetMetrics();
+  res.json({ message: 'Worker metrics reset successfully' });
+});
+
+/**
+ * Setup Bull Board routes on the Express app
  * @param {express.Application} app - Express app
  */
 function setupBullBoard(app) {

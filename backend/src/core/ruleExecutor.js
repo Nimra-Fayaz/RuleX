@@ -1,6 +1,7 @@
 /**
  * Rule Executor
- * Executes rules: fetches trigger data, evaluates conditions, runs actions
+ * Executes rules: fetches trigger data (ingredients), runs actions sequentially,
+ * and logs execution results to the database
  */
 
 const { prisma } = require('../utils/db');
@@ -18,23 +19,19 @@ async function executeRule(ruleId) {
   logger.info({ ruleId }, 'Starting rule execution');
 
   try {
-    // 1. Fetch the rule with full details
+    // 1. Fetch the rule with all relations
     const rule = await prisma.rule.findUnique({
       where: { id: ruleId },
       include: {
         triggers: {
           include: {
-            trigger: {
-              include: { service: true },
-            },
+            trigger: { include: { service: true } },
           },
           orderBy: { triggerOrder: 'asc' },
         },
         actions: {
           include: {
-            action: {
-              include: { service: true },
-            },
+            action: { include: { service: true } },
           },
           orderBy: { executionOrder: 'asc' },
         },
@@ -46,29 +43,36 @@ async function executeRule(ruleId) {
     }
 
     if (!rule.isActive) {
-      logger.info({ ruleId }, 'Rule is inactive, skipping execution');
+      logger.info({ ruleId, ruleName: rule.ruleName }, 'Rule is inactive, skipping');
       return {
         success: false,
         ruleId,
+        ruleName: rule.ruleName,
         status: 'SKIPPED',
         reason: 'Rule is inactive',
       };
     }
 
-    // 2. Gather trigger data (ingredients)
+    // 2. Gather trigger data (ingredients from all triggers)
     const ingredients = await gatherIngredients(rule.triggers);
 
-    logger.debug({ ruleId, ingredients }, 'Gathered trigger ingredients');
+    logger.debug(
+      { ruleId, ingredientKeys: Object.keys(ingredients) },
+      'Gathered trigger ingredients'
+    );
 
     // 3. Execute all actions in order
     const actionResults = [];
     for (const ruleAction of rule.actions) {
+      const actionStart = Date.now();
       try {
         const result = await executeAction(ruleAction, ingredients);
         actionResults.push({
           actionId: ruleAction.actionId,
           actionName: ruleAction.action.actionName,
+          serviceName: ruleAction.action.service.serviceName,
           success: true,
+          durationMs: Date.now() - actionStart,
           result,
         });
       } catch (error) {
@@ -76,6 +80,7 @@ async function executeRule(ruleId) {
           {
             ruleId,
             actionId: ruleAction.actionId,
+            actionName: ruleAction.action.actionName,
             error: error.message,
           },
           'Action execution failed'
@@ -83,25 +88,26 @@ async function executeRule(ruleId) {
         actionResults.push({
           actionId: ruleAction.actionId,
           actionName: ruleAction.action.actionName,
+          serviceName: ruleAction.action.service.serviceName,
           success: false,
+          durationMs: Date.now() - actionStart,
           error: error.message,
         });
       }
     }
 
-    // 4. Calculate execution time
+    // 4. Calculate results
     const executionTimeMs = Date.now() - startTime;
-    const allSuccessful = actionResults.every((r) => r.success);
+    const successCount = actionResults.filter((r) => r.success).length;
+    const failCount = actionResults.filter((r) => !r.success).length;
+    const allSuccessful = failCount === 0;
 
     // 5. Log execution to database
-    await prisma.ruleExecution.create({
-      data: {
-        ruleId,
-        status: allSuccessful ? 'SUCCESS' : 'FAILED',
-        triggerData: ingredients,
-        actionResults,
-        executionTimeMs,
-      },
+    await logExecution(ruleId, {
+      status: allSuccessful ? 'SUCCESS' : 'FAILED',
+      triggerData: ingredients,
+      actionResults,
+      executionTimeMs,
     });
 
     logger.info(
@@ -109,7 +115,7 @@ async function executeRule(ruleId) {
         ruleId,
         ruleName: rule.ruleName,
         success: allSuccessful,
-        actionCount: actionResults.length,
+        actions: { total: actionResults.length, succeeded: successCount, failed: failCount },
         executionTimeMs,
       },
       'Rule execution completed'
@@ -127,16 +133,13 @@ async function executeRule(ruleId) {
     const executionTimeMs = Date.now() - startTime;
 
     // Log failed execution
-    await prisma.ruleExecution.create({
-      data: {
-        ruleId,
-        status: 'FAILED',
-        errorMessage: error.message,
-        executionTimeMs,
-      },
+    await logExecution(ruleId, {
+      status: 'FAILED',
+      errorMessage: error.message,
+      executionTimeMs,
     });
 
-    logger.error({ ruleId, error: error.message }, 'Rule execution failed');
+    logger.error({ ruleId, error: error.message, executionTimeMs }, 'Rule execution failed');
 
     return {
       success: false,
@@ -149,9 +152,25 @@ async function executeRule(ruleId) {
 }
 
 /**
- * Gather ingredients from all triggers
+ * Log execution result to database
+ * @param {string} ruleId - Rule ID
+ * @param {Object} data - Execution data
+ */
+async function logExecution(ruleId, data) {
+  try {
+    await prisma.ruleExecution.create({
+      data: { ruleId, ...data },
+    });
+  } catch (err) {
+    // Don't let logging failure break the execution flow
+    logger.error({ ruleId, error: err.message }, 'Failed to log rule execution to database');
+  }
+}
+
+/**
+ * Gather ingredients (data) from all triggers
  * @param {Array} ruleTriggers - Rule trigger configurations
- * @returns {Promise<Object>} Combined ingredients
+ * @returns {Promise<Object>} Combined ingredients from all triggers
  */
 async function gatherIngredients(ruleTriggers) {
   const ingredients = {
@@ -160,38 +179,41 @@ async function gatherIngredients(ruleTriggers) {
 
   for (const ruleTrigger of ruleTriggers) {
     const { trigger, triggerConfig } = ruleTrigger;
-    const serviceDef = trigger.service.serviceName.toLowerCase();
+    const serviceName = trigger.service.serviceName.toLowerCase();
 
-    // Get service from registry
-    const service = serviceRegistry.getService(serviceDef);
+    const service = serviceRegistry.getService(serviceName);
+    if (!service) {
+      logger.warn({ serviceName }, 'Service not found in registry, skipping trigger');
+      continue;
+    }
 
-    if (service) {
-      // Check if service has a getTriggerData method
-      if (typeof service.getTriggerData === 'function') {
-        const triggerDef = service.triggers?.find(
-          (t) => t.id === trigger.triggerName.toLowerCase()
-        );
-        if (triggerDef) {
+    // Get trigger data from the service
+    if (typeof service.getTriggerData === 'function') {
+      const triggerDef = service.triggers?.find((t) => t.id === trigger.triggerName.toLowerCase());
+      if (triggerDef) {
+        try {
           const data = await service.getTriggerData(triggerDef, triggerConfig);
           Object.assign(ingredients, data);
-        }
-      }
-
-      // Check if service has a fetch method (like weather service)
-      if (typeof service.fetch === 'function' && triggerConfig.location) {
-        try {
-          const weatherData = await service.fetch(triggerConfig.location);
-          Object.assign(ingredients, weatherData);
         } catch (error) {
           logger.warn(
-            { service: serviceDef, error: error.message },
-            'Failed to fetch service data'
+            { service: serviceName, trigger: triggerDef.id, error: error.message },
+            'Failed to get trigger data'
           );
         }
       }
     }
 
-    // Add trigger config as ingredients
+    // Fetch external data if service supports it (e.g. weather)
+    if (typeof service.fetch === 'function' && triggerConfig.location) {
+      try {
+        const fetchedData = await service.fetch(triggerConfig.location);
+        Object.assign(ingredients, fetchedData);
+      } catch (error) {
+        logger.warn({ service: serviceName, error: error.message }, 'Failed to fetch service data');
+      }
+    }
+
+    // Include raw trigger config as ingredients
     Object.assign(ingredients, triggerConfig);
   }
 
@@ -200,7 +222,7 @@ async function gatherIngredients(ruleTriggers) {
 
 /**
  * Execute a single action
- * @param {Object} ruleAction - Rule action configuration
+ * @param {Object} ruleAction - Rule action configuration from DB
  * @param {Object} ingredients - Available data from triggers
  * @returns {Promise<Object>} Action result
  */
@@ -208,43 +230,33 @@ async function executeAction(ruleAction, ingredients) {
   const { action, actionConfig } = ruleAction;
   const serviceName = action.service.serviceName.toLowerCase();
 
-  // Get service from registry
   const service = serviceRegistry.getService(serviceName);
-
   if (!service) {
     throw new Error(`Service not found: ${serviceName}`);
   }
 
   if (typeof service.executeAction !== 'function') {
-    throw new Error(`Service ${serviceName} does not support action execution`);
+    throw new Error(`Service "${serviceName}" does not support action execution`);
   }
 
-  // Find the action definition
+  // Resolve action definition from the service
   const actionDef = service.actions?.find(
     (a) => a.id === action.actionName.toLowerCase() || a.id === action.actionName
   );
 
   if (!actionDef) {
-    throw new Error(`Action not found: ${action.actionName} in service ${serviceName}`);
+    throw new Error(`Action "${action.actionName}" not found in service "${serviceName}"`);
   }
 
-  logger.debug(
-    {
-      service: serviceName,
-      action: actionDef.id,
-      config: actionConfig,
-    },
-    'Executing action'
-  );
+  logger.debug({ service: serviceName, action: actionDef.id }, 'Executing action');
 
-  // Execute the action
   return service.executeAction(actionDef.id, actionConfig, ingredients);
 }
 
 /**
- * Test execute a rule (dry run)
+ * Test execute a rule (dry run) - gathers ingredients without running actions
  * @param {string} ruleId - Rule UUID
- * @returns {Promise<Object>} Test result with what would happen
+ * @returns {Promise<Object>} Test result showing what would happen
  */
 async function testRule(ruleId) {
   const rule = await prisma.rule.findUnique({

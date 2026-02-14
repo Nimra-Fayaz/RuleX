@@ -1,6 +1,6 @@
 /**
  * Time Service
- * Provides time-based triggers for rule automation
+ * Provides time-based triggers for rule automation using BullMQ scheduling
  */
 
 const {
@@ -9,8 +9,95 @@ const {
   getScheduledRules,
   getQueueStats,
 } = require('../../queues/ruleQueue');
-const { getDelayUntilSunEvent, getLocationCoords, getSunTimes } = require('./sunCalculator');
+const {
+  getDelayUntilSunEvent,
+  getLocationCoords,
+  getSunTimes,
+  getAvailableLocations,
+} = require('./sunCalculator');
 const logger = require('../../utils/logger');
+
+/** Constants */
+const DEFAULT_TIMEZONE = process.env.DEFAULT_TIMEZONE || 'Europe/Paris';
+const MIN_INTERVAL_MINUTES = 1;
+const MAX_INTERVAL_MINUTES = 1440; // 24 hours
+const MAX_OFFSET_MINUTES = 120;
+
+/**
+ * Day-of-week mapping to cron format (0 = Sunday)
+ */
+const DAY_MAP = {
+  SUN: 0,
+  MON: 1,
+  TUE: 2,
+  WED: 3,
+  THU: 4,
+  FRI: 5,
+  SAT: 6,
+};
+
+/**
+ * Validate trigger configuration before scheduling
+ * @param {string} triggerId - Trigger type ID
+ * @param {Object} config - User config
+ * @throws {Error} If config is invalid
+ */
+function validateTriggerConfig(triggerId, config) {
+  switch (triggerId) {
+    case 'interval':
+      if (
+        !config.minutes ||
+        config.minutes < MIN_INTERVAL_MINUTES ||
+        config.minutes > MAX_INTERVAL_MINUTES
+      ) {
+        throw new Error(
+          `Interval must be between ${MIN_INTERVAL_MINUTES} and ${MAX_INTERVAL_MINUTES} minutes`
+        );
+      }
+      break;
+
+    case 'daily':
+      if (!config.time || !/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(config.time)) {
+        throw new Error('Daily trigger requires a valid time in HH:MM format (24-hour)');
+      }
+      break;
+
+    case 'weekly':
+      if (!config.days || !Array.isArray(config.days) || config.days.length === 0) {
+        throw new Error('Weekly trigger requires at least one day');
+      }
+      for (const day of config.days) {
+        if (!Object.prototype.hasOwnProperty.call(DAY_MAP, day)) {
+          throw new Error(`Invalid day: ${day}. Use: ${Object.keys(DAY_MAP).join(', ')}`);
+        }
+      }
+      if (!config.time || !/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(config.time)) {
+        throw new Error('Weekly trigger requires a valid time in HH:MM format (24-hour)');
+      }
+      break;
+
+    case 'sunrise':
+    case 'sunset':
+      if (!config.location) {
+        throw new Error(`${triggerId} trigger requires a location`);
+      }
+      if (config.offsetMinutes && Math.abs(config.offsetMinutes) > MAX_OFFSET_MINUTES) {
+        throw new Error(
+          `Offset must be between -${MAX_OFFSET_MINUTES} and +${MAX_OFFSET_MINUTES} minutes`
+        );
+      }
+      break;
+
+    case 'cron':
+      if (!config.cron || typeof config.cron !== 'string') {
+        throw new Error('Cron trigger requires a valid cron expression');
+      }
+      break;
+
+    default:
+      throw new Error(`Unknown time trigger: ${triggerId}`);
+  }
+}
 
 /**
  * Time Service Definition
@@ -30,15 +117,15 @@ const timeService = {
     {
       id: 'interval',
       name: 'Every X Minutes',
-      description: 'Trigger at regular intervals (minimum 1 minute)',
+      description: `Trigger at regular intervals (${MIN_INTERVAL_MINUTES}-${MAX_INTERVAL_MINUTES} minutes)`,
       triggerType: 'SCHEDULED',
       configSchema: {
         type: 'object',
         properties: {
           minutes: {
             type: 'integer',
-            minimum: 1,
-            maximum: 1440,
+            minimum: MIN_INTERVAL_MINUTES,
+            maximum: MAX_INTERVAL_MINUTES,
             description: 'Interval in minutes',
             placeholder: 10,
           },
@@ -63,8 +150,8 @@ const timeService = {
           },
           timezone: {
             type: 'string',
-            description: 'Timezone (e.g., Europe/Paris)',
-            default: 'Europe/Paris',
+            description: `Timezone (default: ${DEFAULT_TIMEZONE})`,
+            default: DEFAULT_TIMEZONE,
           },
         },
         required: ['time'],
@@ -83,7 +170,7 @@ const timeService = {
             type: 'array',
             items: {
               type: 'string',
-              enum: ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'],
+              enum: Object.keys(DAY_MAP),
             },
             description: 'Days to trigger',
             placeholder: ['MON', 'WED', 'FRI'],
@@ -96,8 +183,8 @@ const timeService = {
           },
           timezone: {
             type: 'string',
-            description: 'Timezone (e.g., Europe/Paris)',
-            default: 'Europe/Paris',
+            description: `Timezone (default: ${DEFAULT_TIMEZONE})`,
+            default: DEFAULT_TIMEZONE,
           },
         },
         required: ['days', 'time'],
@@ -114,13 +201,13 @@ const timeService = {
         properties: {
           location: {
             type: 'string',
-            description: 'Location name or "lat,lng"',
+            description: 'Location name or "lat,lng" coordinates',
             placeholder: 'Saint-Etienne',
           },
           offsetMinutes: {
             type: 'integer',
-            minimum: -120,
-            maximum: 120,
+            minimum: -MAX_OFFSET_MINUTES,
+            maximum: MAX_OFFSET_MINUTES,
             description: 'Minutes before (-) or after (+) sunrise',
             default: 0,
           },
@@ -139,13 +226,13 @@ const timeService = {
         properties: {
           location: {
             type: 'string',
-            description: 'Location name or "lat,lng"',
+            description: 'Location name or "lat,lng" coordinates',
             placeholder: 'Saint-Etienne',
           },
           offsetMinutes: {
             type: 'integer',
-            minimum: -120,
-            maximum: 120,
+            minimum: -MAX_OFFSET_MINUTES,
+            maximum: MAX_OFFSET_MINUTES,
             description: 'Minutes before (-) or after (+) sunset',
             default: 0,
           },
@@ -169,8 +256,8 @@ const timeService = {
           },
           timezone: {
             type: 'string',
-            description: 'Timezone',
-            default: 'Europe/Paris',
+            description: `Timezone (default: ${DEFAULT_TIMEZONE})`,
+            default: DEFAULT_TIMEZONE,
           },
         },
         required: ['cron'],
@@ -182,13 +269,16 @@ const timeService = {
   actions: [],
 
   /**
-   * Convert trigger config to Bull schedule config
+   * Convert trigger config to BullMQ schedule parameters
    * @param {Object} trigger - Trigger definition
    * @param {Object} config - User's trigger config
    * @returns {{ scheduleType: string, scheduleConfig: Object }}
    */
   getScheduleConfig(trigger, config) {
     const triggerId = trigger.id;
+
+    // Validate before converting
+    validateTriggerConfig(triggerId, config);
 
     switch (triggerId) {
       case 'interval': {
@@ -201,43 +291,31 @@ const timeService = {
 
       case 'daily': {
         const [hours, minutes] = config.time.split(':').map(Number);
-        // Run at the specified time at 0 seconds
         const cron = `0 ${minutes} ${hours} * * *`;
         return {
           scheduleType: 'cron',
           scheduleConfig: {
             cron,
-            timezone: config.timezone || 'Europe/Paris',
+            timezone: config.timezone || DEFAULT_TIMEZONE,
           },
         };
       }
 
       case 'weekly': {
-        const dayMap = {
-          SUN: 0,
-          MON: 1,
-          TUE: 2,
-          WED: 3,
-          THU: 4,
-          FRI: 5,
-          SAT: 6,
-        };
-        const days = config.days.map((d) => dayMap[d]).join(',');
+        const days = config.days.map((d) => DAY_MAP[d]).join(',');
         const [hours, minutes] = config.time.split(':').map(Number);
         const cron = `0 ${minutes} ${hours} * * ${days}`;
         return {
           scheduleType: 'cron',
           scheduleConfig: {
             cron,
-            timezone: config.timezone || 'Europe/Paris',
+            timezone: config.timezone || DEFAULT_TIMEZONE,
           },
         };
       }
 
       case 'sunrise':
       case 'sunset': {
-        // Sun events need special handling - we schedule a one-time job
-        // and reschedule after each execution
         const coords = getLocationCoords(config.location);
         const { delayMs, eventTime } = getDelayUntilSunEvent(
           triggerId,
@@ -263,7 +341,7 @@ const timeService = {
           scheduleType: 'cron',
           scheduleConfig: {
             cron: config.cron,
-            timezone: config.timezone || 'Europe/Paris',
+            timezone: config.timezone || DEFAULT_TIMEZONE,
           },
         };
       }
@@ -274,23 +352,16 @@ const timeService = {
   },
 
   /**
-   * Schedule a rule with this service
+   * Schedule a rule with the BullMQ queue
    * @param {string} ruleId - Rule ID
    * @param {Object} trigger - Trigger definition
    * @param {Object} config - Trigger config
+   * @returns {Promise<Object>} Schedule result
    */
   async scheduleRule(ruleId, trigger, config) {
     const { scheduleType, scheduleConfig } = this.getScheduleConfig(trigger, config);
 
-    logger.info(
-      {
-        ruleId,
-        triggerId: trigger.id,
-        scheduleType,
-        scheduleConfig,
-      },
-      'Scheduling rule'
-    );
+    logger.info({ ruleId, triggerId: trigger.id, scheduleType, scheduleConfig }, 'Scheduling rule');
 
     const jobId = await scheduleRule({
       ruleId,
@@ -302,7 +373,7 @@ const timeService = {
   },
 
   /**
-   * Remove a rule's schedule
+   * Remove a rule's schedule from the queue
    * @param {string} ruleId - Rule ID
    */
   async unscheduleRule(ruleId) {
@@ -311,25 +382,28 @@ const timeService = {
   },
 
   /**
-   * Get trigger data when executed
+   * Get trigger data (ingredients) when a trigger fires
    * @param {Object} trigger - Trigger definition
    * @param {Object} config - Trigger config
-   * @returns {Object} Trigger data (ingredients)
+   * @returns {Object} Data available to actions
    */
   getTriggerData(trigger, config) {
     const now = new Date();
     const data = {
       timestamp: now.toISOString(),
+      triggerType: trigger.id,
     };
 
     switch (trigger.id) {
       case 'interval':
         data.interval = config.minutes;
+        data.intervalMs = config.minutes * 60 * 1000;
         break;
 
       case 'daily':
       case 'weekly':
         data.scheduledTime = config.time;
+        data.timezone = config.timezone || DEFAULT_TIMEZONE;
         if (trigger.id === 'weekly') {
           data.dayOfWeek = now.toLocaleString('en-US', { weekday: 'short' }).toUpperCase();
         }
@@ -340,11 +414,13 @@ const timeService = {
         const coords = getLocationCoords(config.location);
         const times = getSunTimes(coords.lat, coords.lng, now);
         data.location = config.location;
+        data.coordinates = coords;
         data[`${trigger.id}Time`] = times[trigger.id].toISOString();
         break;
       }
 
       case 'cron':
+        data.cronExpression = config.cron;
         break;
     }
 
@@ -352,7 +428,8 @@ const timeService = {
   },
 
   /**
-   * Get all scheduled rules
+   * Get all scheduled rules from the queue
+   * @returns {Promise<Array>} Scheduled rule list
    */
   async getScheduledRules() {
     return getScheduledRules();
@@ -360,6 +437,7 @@ const timeService = {
 
   /**
    * Get queue statistics
+   * @returns {Promise<Object>} Queue stats
    */
   async getStats() {
     return getQueueStats();
@@ -368,13 +446,16 @@ const timeService = {
   /**
    * Get sun times for a location
    * @param {string} location - Location name or coords
+   * @returns {Object} Sun times for the location
    */
   getSunTimes(location) {
     const coords = getLocationCoords(location);
     const times = getSunTimes(coords.lat, coords.lng);
+
     return {
       location,
       coords,
+      availableLocations: getAvailableLocations(),
       times: {
         sunrise: times.sunrise.toISOString(),
         sunset: times.sunset.toISOString(),
@@ -389,12 +470,16 @@ const timeService = {
    * Initialize the service
    */
   async initialize() {
-    logger.info('Time Service initialized');
+    logger.info(
+      { defaultTimezone: DEFAULT_TIMEZONE, availableLocations: getAvailableLocations() },
+      'Time Service initialized'
+    );
     return true;
   },
 
   /**
    * Health check
+   * @returns {Promise<Object>} Health status
    */
   async healthCheck() {
     try {
@@ -402,6 +487,7 @@ const timeService = {
       return {
         healthy: true,
         stats,
+        defaultTimezone: DEFAULT_TIMEZONE,
       };
     } catch (error) {
       return {
