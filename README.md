@@ -29,33 +29,27 @@ rulex/
 ### Prerequisites
 
 - **Node.js** v18+ 
-- **PostgreSQL** v14+ (running locally or remote)
+- **Docker & Docker Compose** (recommended for development)
 - **npm** or **yarn**
 
-### Database Setup
+### Quick Start with Docker (Recommended)
 
-1. **Install PostgreSQL** (if not already installed)
-   - Windows: Download from https://www.postgresql.org/download/windows/
-   - Mac: `brew install postgresql`
-   - Linux: `sudo apt install postgresql`
+The easiest way to get started is using Docker Compose, which sets up PostgreSQL, Redis, and MQTT broker automatically.
 
-2. **Start PostgreSQL service**
-   ```bash
-   # Windows (if installed as service, it starts automatically)
-   # Mac
-   brew services start postgresql
-   # Linux
-   sudo systemctl start postgresql
-   ```
+```bash
+# Start all infrastructure services
+docker compose up -d
 
-3. **Create the database** (optional - Prisma will create it automatically)
-   ```bash
-   # Connect to PostgreSQL
-   psql -U postgres
-   
-   # Create database
-   CREATE DATABASE rulex;
-   ```
+# Verify all containers are running
+docker ps
+```
+
+This starts:
+| Service | Port | Description |
+|---------|------|-------------|
+| PostgreSQL | 5432 | Database |
+| Redis | 6379 | Job queue for scheduled rules |
+| Mosquitto MQTT | 1883, 9001 | IoT device communication |
 
 ### Backend Setup
 
@@ -69,18 +63,23 @@ npm install
 cp .env.example .env
 ```
 
-Edit `.env` with your PostgreSQL credentials:
+Edit `.env` with your configuration:
 ```env
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/rulex?schema=public"
+# Database (matches docker-compose)
+DATABASE_URL="postgresql://rulex:rulex_dev@localhost:5432/rulex?schema=public"
+
+# MQTT Broker
+MQTT_BROKER_URL=mqtt://localhost:1883
+MQTT_USERNAME=
+MQTT_PASSWORD=
+
+# Redis
+REDIS_URL=redis://localhost:6379
 ```
 
 Run database migrations:
 ```bash
-# This creates the database (if needed) and all tables
-npx prisma migrate dev
-
-# (Optional) Seed the database with sample data
-npm run db:seed
+npx prisma migrate deploy
 ```
 
 Start the development server:
@@ -88,7 +87,84 @@ Start the development server:
 npm run dev
 ```
 
-### Useful Database Commands
+You should see:
+```
+INFO: Database connection established
+INFO: Successfully connected to MQTT broker
+INFO: Server running on port 3000
+INFO: MQTT: connected
+```
+
+### MQTT Broker Setup
+
+The MQTT broker (Eclipse Mosquitto) is configured for IoT device communication.
+
+**Broker Details:**
+- **Host:** localhost
+- **MQTT Port:** 1883 (standard MQTT protocol)
+- **WebSocket Port:** 9001 (for browser-based clients)
+- **Authentication:** Anonymous access enabled (development only)
+
+**Topic Structure:**
+```
+rulex/heating/{zone}/command   - Commands to heaters
+rulex/heating/{zone}/status    - Status from heaters
+rulex/sensors/{deviceId}/presence - Presence detection from ESP32
+rulex/sensors/{deviceId}/status   - Sensor status updates
+rulex/system/status            - System-wide status
+rulex/system/heartbeat         - Heartbeat messages
+```
+
+**Testing MQTT Connection:**
+
+1. Using mosquitto_sub (subscribe to all topics):
+   ```bash
+   docker exec rulex-mqtt mosquitto_sub -h localhost -t "rulex/#" -v
+   ```
+
+2. Using mosquitto_pub (publish a test message):
+   ```bash
+   docker exec rulex-mqtt mosquitto_pub -h localhost -t "rulex/heating/living_room/command" -m '{"action":"turn_on"}'
+   ```
+
+3. Test via API (presence detection):
+   ```bash
+   curl -X POST http://localhost:3000/api/sensors/presence \
+     -H "Content-Type: application/json" \
+     -d '{"device_id": "esp32_test", "zone": "living_room", "detected": true}'
+   ```
+
+**Configuration File:** `mqtt/config/mosquitto.conf`
+
+### Manual Database Setup (Alternative)
+
+If you prefer to run PostgreSQL locally without Docker:
+
+1. **Install PostgreSQL** (if not already installed)
+   - Windows: Download from https://www.postgresql.org/download/windows/
+   - Mac: `brew install postgresql`
+   - Linux: `sudo apt install postgresql`
+
+2. **Start PostgreSQL service**
+   ```bash
+   # Mac
+   brew services start postgresql
+   # Linux
+   sudo systemctl start postgresql
+   ```
+
+3. **Create the database**
+   ```bash
+   psql -U postgres
+   CREATE DATABASE rulex;
+   ```
+
+4. **Update `.env`** with your local PostgreSQL credentials:
+   ```env
+   DATABASE_URL="postgresql://postgres:postgres@localhost:5432/rulex?schema=public"
+   ```
+
+### Useful Commands
 
 ```bash
 # View database in Prisma Studio (GUI)
@@ -99,6 +175,13 @@ npx prisma migrate reset
 
 # Generate Prisma client after schema changes
 npx prisma generate
+
+# View Docker container logs
+docker compose logs -f mqtt
+docker compose logs -f postgres
+
+# Stop all Docker services
+docker compose down
 ```
 
 ### Documentation
