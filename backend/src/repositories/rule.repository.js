@@ -5,11 +5,7 @@
 
 const { getPrismaClient } = require('../utils/db');
 const logger = require('../utils/logger');
-const {
-  NotFoundError,
-  ValidationError,
-  handleRepositoryError,
-} = require('../utils/errors');
+const { NotFoundError, ValidationError, handleRepositoryError } = require('../utils/errors');
 
 class RuleRepository {
   /**
@@ -41,9 +37,7 @@ class RuleRepository {
     if (existingTriggers.length !== triggerIds.length) {
       const foundIds = new Set(existingTriggers.map((t) => t.id));
       const missingIds = triggerIds.filter((id) => !foundIds.has(id));
-      throw new ValidationError(
-        `Triggers not found: ${missingIds.join(', ')}`
-      );
+      throw new ValidationError(`Triggers not found: ${missingIds.join(', ')}`);
     }
 
     return existingTriggers;
@@ -78,51 +72,112 @@ class RuleRepository {
     if (existingActions.length !== actionIds.length) {
       const foundIds = new Set(existingActions.map((a) => a.id));
       const missingIds = actionIds.filter((id) => !foundIds.has(id));
-      throw new ValidationError(
-        `Actions not found: ${missingIds.join(', ')}`
-      );
+      throw new ValidationError(`Actions not found: ${missingIds.join(', ')}`);
     }
 
     return existingActions;
   }
 
   /**
-   * Find all rules with their triggers and actions
-   * @param {Object} options - Query options
-   * @param {boolean} options.includeInactive - Include inactive rules
-   * @returns {Promise<Array>}
+   * Reusable include clause for triggers and actions with their services
+   * @private
    */
-  async findAll({ includeInactive = false } = {}) {
-    const prisma = getPrismaClient();
-    try {
-      const rules = await prisma.rule.findMany({
-        where: includeInactive ? {} : { isActive: true },
+  get _fullInclude() {
+    return {
+      triggers: {
         include: {
-          triggers: {
-            include: {
-              trigger: {
-                include: {
-                  service: true,
-                },
-              },
-            },
-            orderBy: { triggerOrder: 'asc' },
-          },
-          actions: {
-            include: {
-              action: {
-                include: {
-                  service: true,
-                },
-              },
-            },
-            orderBy: { executionOrder: 'asc' },
+          trigger: {
+            include: { service: true },
           },
         },
-        orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
-      });
+        orderBy: { triggerOrder: 'asc' },
+      },
+      actions: {
+        include: {
+          action: {
+            include: { service: true },
+          },
+        },
+        orderBy: { executionOrder: 'asc' },
+      },
+    };
+  }
 
-      return rules;
+  /**
+   * Allowed fields for sorting rules
+   * @private
+   */
+  static ALLOWED_SORT_FIELDS = ['createdAt', 'updatedAt', 'ruleName', 'priority'];
+
+  /**
+   * Find all rules with filtering, pagination, and sorting
+   * @param {Object} options - Query options
+   * @param {boolean}  [options.isActive]     - Filter by active status
+   * @param {string}   [options.search]       - Search in ruleName / description
+   * @param {number}   [options.priority]     - Filter by exact priority
+   * @param {string}   [options.triggerType]  - Filter by trigger type (SCHEDULED, EVENT, CONDITION)
+   * @param {number}   [options.page=1]       - Page number
+   * @param {number}   [options.limit=20]     - Items per page
+   * @param {string}   [options.sortBy=createdAt]  - Sort field
+   * @param {string}   [options.sortOrder=desc]    - Sort direction (asc/desc)
+   * @returns {Promise<{data: Array, total: number, page: number, limit: number}>}
+   */
+  async findAll(options = {}) {
+    const prisma = getPrismaClient();
+    try {
+      const {
+        isActive,
+        search,
+        priority,
+        triggerType,
+        page = 1,
+        limit = 20,
+        sortBy = 'createdAt',
+        sortOrder = 'desc',
+      } = options;
+
+      // Build where clause
+      const where = {};
+
+      if (typeof isActive === 'boolean') {
+        where.isActive = isActive;
+      }
+
+      if (search) {
+        where.OR = [
+          { ruleName: { contains: search, mode: 'insensitive' } },
+          { description: { contains: search, mode: 'insensitive' } },
+        ];
+      }
+
+      if (typeof priority === 'number') {
+        where.priority = priority;
+      }
+
+      if (triggerType) {
+        where.triggers = {
+          some: { trigger: { triggerType } },
+        };
+      }
+
+      // Validate sort field
+      const safeSortBy = RuleRepository.ALLOWED_SORT_FIELDS.includes(sortBy) ? sortBy : 'createdAt';
+      const safeOrder = sortOrder === 'asc' ? 'asc' : 'desc';
+
+      const skip = (page - 1) * limit;
+
+      const [data, total] = await Promise.all([
+        prisma.rule.findMany({
+          where,
+          include: this._fullInclude,
+          orderBy: { [safeSortBy]: safeOrder },
+          skip,
+          take: limit,
+        }),
+        prisma.rule.count({ where }),
+      ]);
+
+      return { data, total, page, limit };
     } catch (error) {
       handleRepositoryError(error, logger, { method: 'findAll' });
     }
@@ -479,10 +534,7 @@ class RuleRepository {
         },
       });
 
-      logger.info(
-        { ruleId: id, isActive: rule.isActive },
-        'Rule status toggled'
-      );
+      logger.info({ ruleId: id, isActive: rule.isActive }, 'Rule status toggled');
       return rule;
     } catch (error) {
       handleRepositoryError(error, logger, {
