@@ -1,6 +1,26 @@
 version: '3.8'
 
 services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: rulex-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: rulex
+      POSTGRES_PASSWORD: rulex_dev
+      POSTGRES_DB: rulex
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rulex -d rulex"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
   redis:
     image: redis:7-alpine
     container_name: rulex-redis
@@ -17,5 +37,27 @@ services:
       retries: 5
       start_period: 5s
 
+  # MQTT Broker (Mosquitto)
+  mqtt:
+    image: eclipse-mosquitto:2
+    container_name: rulex-mqtt
+    ports:
+      - "1883:1883"   # MQTT default port
+      - "9001:9001"   # WebSocket port (for browser clients)
+    volumes:
+      - ./mqtt/config:/mosquitto/config:ro
+      - mqtt_data:/mosquitto/data
+      - mqtt_log:/mosquitto/log
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mosquitto_sub", "-t", "$$SYS/#", "-C", "1", "-i", "healthcheck", "-W", "3"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
 volumes:
+  postgres_data:
   redis_data:
+  mqtt_data:
+  mqtt_log:

@@ -16,4 +16,7 @@ router.post('/temperature', sensorsController.handleTemperature);
 // POST /api/sensors/data - Generic sensor data endpoint
 router.post('/data', sensorsController.handleSensorData);
 
+// GET /api/sensors/data - Get recent sensor data
+router.get('/data', sensorsController.getSensorData);
+
 module.exports = router;
