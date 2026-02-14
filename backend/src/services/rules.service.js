@@ -7,7 +7,7 @@
 const ruleRepository = require('../repositories/rule.repository');
 const ruleEngine = require('../core/ruleEngine');
 const logger = require('../utils/logger');
-const { ValidationError } = require('../utils/errors');
+const { ValidationError, ConflictError } = require('../utils/errors');
 
 // ── constants ────────────────────────────────────────────────────────────────
 
@@ -72,6 +72,44 @@ function parseListOptions(query = {}) {
   return options;
 }
 
+// ── business validation helpers ──────────────────────────────────────────────
+
+/**
+ * Ensure ruleName is unique (case-sensitive).
+ * @param {string} ruleName
+ * @param {string} [excludeId] - Rule ID to exclude (for updates)
+ * @throws {ConflictError}
+ */
+async function assertUniqueRuleName(ruleName, excludeId = null) {
+  const exists = await ruleRepository.existsByName(ruleName, excludeId);
+  if (exists) {
+    throw new ConflictError(`A rule with the name "${ruleName}" already exists`);
+  }
+}
+
+/**
+ * Validate that triggerOrder values are unique within the triggers array
+ * and executionOrder values are unique within the actions array.
+ * @param {Array} triggers
+ * @param {Array} actions
+ * @throws {ValidationError}
+ */
+function validateOrderUniqueness(triggers, actions) {
+  if (triggers && triggers.length > 1) {
+    const orders = triggers.map((t) => t.triggerOrder ?? 0);
+    if (new Set(orders).size !== orders.length) {
+      throw new ValidationError('Each trigger must have a unique triggerOrder value');
+    }
+  }
+
+  if (actions && actions.length > 1) {
+    const orders = actions.map((a) => a.executionOrder ?? 0);
+    if (new Set(orders).size !== orders.length) {
+      throw new ValidationError('Each action must have a unique executionOrder value');
+    }
+  }
+}
+
 // ── service methods ──────────────────────────────────────────────────────────
 
 /**
@@ -101,14 +139,28 @@ async function getRuleById(id) {
 
 /**
  * Create a new rule and register it with the rule engine.
+ *
+ * Validation flow:
+ *   1. Joi schema  (middleware – shape, types, required fields)
+ *   2. Service     (uniqueness, order uniqueness)
+ *   3. Repository  (trigger/action existence, active status, service status)
+ *
  * @param {Object} data - Validated request body
- * @returns {Promise<Object>}
+ * @returns {Promise<Object>} Created rule with triggers/actions
+ * @throws {ConflictError} If ruleName already exists
+ * @throws {ValidationError} If order values are not unique
  */
 async function createRule(data) {
+  // Business-level validation
+  await assertUniqueRuleName(data.ruleName);
+  validateOrderUniqueness(data.triggers, data.actions);
+
+  // Persist (repository handles trigger/action/service active validation)
   const rule = await ruleRepository.create(data);
 
+  // Sync with rule engine for scheduling
   await ruleEngine.addOrUpdateRule(rule.id);
-  logger.info({ ruleId: rule.id }, 'Rule created and synced with engine');
+  logger.info({ ruleId: rule.id, ruleName: rule.ruleName }, 'Rule created and synced with engine');
 
   return rule;
 }
@@ -118,8 +170,15 @@ async function createRule(data) {
  * @param {string} id   - Rule UUID
  * @param {Object} data - Validated request body
  * @returns {Promise<Object>}
+ * @throws {ConflictError} If updated ruleName conflicts with another rule
  */
 async function updateRule(id, data) {
+  // If ruleName is being changed, check uniqueness (exclude self)
+  if (data.ruleName) {
+    await assertUniqueRuleName(data.ruleName, id);
+  }
+  validateOrderUniqueness(data.triggers, data.actions);
+
   const rule = await ruleRepository.update(id, data);
 
   await ruleEngine.addOrUpdateRule(rule.id);
