@@ -26,4 +26,10 @@ router.delete('/:id', rulesController.delete);
 // PATCH /api/rules/:id/toggle - Toggle rule enabled/disabled
 router.patch('/:id/toggle', rulesController.toggle);
 
+// POST /api/rules/:id/execute - Execute rule immediately (testing)
+router.post('/:id/execute', rulesController.execute);
+
+// POST /api/rules/:id/test - Dry run (gathers ingredients, no actions)
+router.post('/:id/test', rulesController.test);
+
 module.exports = router;

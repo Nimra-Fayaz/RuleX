@@ -1,26 +1,7 @@
-/**
- * Rules Controller
- * Handles HTTP requests for rules.
- * Delegates all business logic to the rules service layer.
- */
-
 const asyncHandler = require('../../utils/asyncHandler');
 const rulesService = require('../../services/rules.service');
+const ruleExecutor = require('../../core/ruleExecutor');
 
-/**
- * Get all rules
- * GET /api/rules
- *
- * Query params:
- *   isActive     - "true" | "false"  (filter by status)
- *   search       - free-text search on ruleName / description
- *   priority     - exact priority match
- *   triggerType  - SCHEDULED | EVENT | CONDITION
- *   page         - page number (default 1)
- *   limit        - items per page (default 20, max 100)
- *   sortBy       - createdAt | updatedAt | ruleName | priority
- *   sortOrder    - asc | desc (default desc)
- */
 exports.getAll = asyncHandler(async (req, res) => {
   const result = await rulesService.listRules(req.query);
 
@@ -35,10 +16,6 @@ exports.getAll = asyncHandler(async (req, res) => {
   });
 });
 
-/**
- * Get rule by ID
- * GET /api/rules/:id
- */
 exports.getById = asyncHandler(async (req, res) => {
   const rule = await rulesService.getRuleById(req.params.id);
 
@@ -48,10 +25,6 @@ exports.getById = asyncHandler(async (req, res) => {
   });
 });
 
-/**
- * Create new rule
- * POST /api/rules
- */
 exports.create = asyncHandler(async (req, res) => {
   const rule = await rulesService.createRule(req.body);
 
@@ -62,10 +35,6 @@ exports.create = asyncHandler(async (req, res) => {
   });
 });
 
-/**
- * Update rule
- * PUT /api/rules/:id
- */
 exports.update = asyncHandler(async (req, res) => {
   const rule = await rulesService.updateRule(req.params.id, req.body);
 
@@ -76,20 +45,12 @@ exports.update = asyncHandler(async (req, res) => {
   });
 });
 
-/**
- * Delete rule
- * DELETE /api/rules/:id
- */
 exports.delete = asyncHandler(async (req, res) => {
   await rulesService.deleteRule(req.params.id);
 
   res.status(204).send();
 });
 
-/**
- * Toggle rule enabled/disabled
- * PATCH /api/rules/:id/toggle
- */
 exports.toggle = asyncHandler(async (req, res) => {
   const rule = await rulesService.toggleRule(req.params.id);
 
@@ -97,5 +58,23 @@ exports.toggle = asyncHandler(async (req, res) => {
     success: true,
     data: rule,
     message: `Rule ${rule.isActive ? 'enabled' : 'disabled'} successfully`,
+  });
+});
+
+exports.execute = asyncHandler(async (req, res) => {
+  const result = await ruleExecutor.executeRule(req.params.id);
+
+  res.json({
+    success: true,
+    data: result,
+  });
+});
+
+exports.test = asyncHandler(async (req, res) => {
+  const result = await ruleExecutor.testRule(req.params.id);
+
+  res.json({
+    success: true,
+    data: result,
   });
 });
