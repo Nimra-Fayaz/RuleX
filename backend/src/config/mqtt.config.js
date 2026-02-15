@@ -1,6 +1,13 @@
 /**
  * MQTT Configuration
- * Centralized configuration for MQTT broker connection
+ * Centralized configuration for MQTT broker connection.
+ *
+ * @module config/mqtt.config
+ *
+ * This module provides:
+ * - Broker connection settings from environment variables
+ * - Topic templates for heating/sensor/system communication
+ * - Helper functions for topic resolution and validation
  */
 
 const config = {

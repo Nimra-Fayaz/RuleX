@@ -1,6 +1,13 @@
 /**
  * MQTT Module Exports
- * Central export point for MQTT functionality
+ * Central export point for MQTT functionality.
+ *
+ * @module mqtt
+ *
+ * Usage:
+ *   const { mqttClient, resolveTopic } = require('./mqtt');
+ *   await mqttClient.connect();
+ *   await mqttClient.publish(resolveTopic(mqttConfig.topics.heating.command, { zone: 'kitchen' }), payload);
  */
 
 const mqttClient = require('./mqttClient');

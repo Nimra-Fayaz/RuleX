@@ -2,13 +2,28 @@
  * MQTT Client Service
  * Singleton MQTT client with automatic reconnection, error handling,
  * and event-based message routing.
- * 
+ *
  * Features:
  * - Automatic reconnection with exponential backoff
  * - Topic subscription management
  * - Message routing via EventEmitter
  * - Connection state tracking
  * - Graceful shutdown
+ *
+ * @module mqtt/mqttClient
+ * @see {@link https://github.com/mqttjs/MQTT.js} MQTT.js library
+ *
+ * Environment Variables:
+ * - MQTT_BROKER_URL: Broker connection URL (default: mqtt://localhost:1883)
+ * - MQTT_USERNAME: Optional authentication username
+ * - MQTT_PASSWORD: Optional authentication password
+ * - MQTT_CLIENT_ID: Custom client identifier
+ *
+ * @example
+ * // Connect and publish
+ * const mqttClient = require('./mqtt/mqttClient');
+ * await mqttClient.connect();
+ * await mqttClient.publish('rulex/heating/living_room/command', { action: 'turn_on' });
  */
 
 const mqtt = require('mqtt');
