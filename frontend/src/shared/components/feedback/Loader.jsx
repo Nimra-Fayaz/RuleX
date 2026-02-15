@@ -20,6 +20,17 @@ export default function Loader({ size = 'md', className = '' }) {
 }
 
 /**
+ * Spinner - inline loading spinner (no padding/wrapper)
+ */
+export function Spinner({ size = 'md' }) {
+  return (
+    <div
+      className={`${sizeClasses[size]} animate-spin rounded-full border-slate-700 border-t-emerald-500`}
+    />
+  );
+}
+
+/**
  * PageLoader - full-page centered loading state
  */
 export function PageLoader({ message = 'Loading...' }) {

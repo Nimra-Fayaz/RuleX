@@ -78,3 +78,12 @@ exports.test = asyncHandler(async (req, res) => {
     data: result,
   });
 });
+
+exports.getStats = asyncHandler(async (req, res) => {
+  const stats = await rulesService.getStats();
+
+  res.json({
+    success: true,
+    data: stats,
+  });
+});

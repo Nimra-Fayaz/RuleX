@@ -665,6 +665,37 @@ class RuleRepository {
   }
 
   /**
+   * Get statistics about rules
+   * @returns {Promise<Object>} Stats object with counts
+   */
+  async getStats() {
+    const prisma = getPrismaClient();
+    try {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const [totalRules, activeRules, executionsToday] = await Promise.all([
+        prisma.rule.count(),
+        prisma.rule.count({ where: { isActive: true } }),
+        prisma.ruleExecution.count({
+          where: {
+            executedAt: { gte: today },
+          },
+        }),
+      ]);
+
+      return {
+        totalRules,
+        activeRules,
+        inactiveRules: totalRules - activeRules,
+        executionsToday,
+      };
+    } catch (error) {
+      handleRepositoryError(error, logger, { method: 'getStats' });
+    }
+  }
+
+  /**
    * Find rules by service
    * @param {string} serviceId - Service UUID
    * @returns {Promise<Array>}

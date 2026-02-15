@@ -50,4 +50,9 @@ export const rulesApi = {
     const { data } = await client.patch(ENDPOINTS.rules.toggle(id));
     return data.data;
   },
+
+  getStats: async () => {
+    const { data } = await client.get(`${ENDPOINTS.rules.base}/stats`);
+    return data.data;
+  },
 };

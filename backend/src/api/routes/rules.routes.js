@@ -11,6 +11,9 @@ const { createRuleSchema, updateRuleSchema } = require('../validators/rules.vali
 // GET /api/rules - List all rules
 router.get('/', rulesController.getAll);
 
+// GET /api/rules/stats - Get rule statistics
+router.get('/stats', rulesController.getStats);
+
 // GET /api/rules/:id - Get single rule
 router.get('/:id', rulesController.getById);
 

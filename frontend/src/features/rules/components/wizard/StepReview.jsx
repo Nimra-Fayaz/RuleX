@@ -4,7 +4,7 @@ import { useWizardStore, HIDDEN_CONFIG_FIELDS } from '../../stores/wizardStore';
 import Badge from '@/shared/components/ui/Badge';
 import Button from '@/shared/components/ui/Button';
 
-export default function StepReview({ onSubmit, isSubmitting }) {
+export default function StepReview({ onSubmit, isSubmitting, submitLabel = 'Create Rule' }) {
   const { ruleName, description, priority, isActive, trigger, action, prevStep, goToStep } =
     useWizardStore();
 
@@ -114,7 +114,7 @@ export default function StepReview({ onSubmit, isSubmitting }) {
           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
           </svg>
-          Create Rule
+          {submitLabel}
         </Button>
       </div>
     </div>

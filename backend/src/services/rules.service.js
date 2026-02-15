@@ -215,6 +215,14 @@ async function toggleRule(id) {
   return rule;
 }
 
+/**
+ * Get rule statistics
+ * @returns {Promise<Object>} Stats object
+ */
+async function getStats() {
+  return ruleRepository.getStats();
+}
+
 // ── exports ──────────────────────────────────────────────────────────────────
 
 module.exports = {
@@ -224,4 +232,5 @@ module.exports = {
   updateRule,
   deleteRule,
   toggleRule,
+  getStats,
 };

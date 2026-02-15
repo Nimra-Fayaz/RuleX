@@ -26,3 +26,12 @@ export function useRule(id) {
     enabled: !!id,
   });
 }
+
+export function useRulesStats() {
+  return useQuery({
+    queryKey: ['rules', 'stats'],
+    queryFn: rulesApi.getStats,
+    staleTime: 30 * 1000, // 30 seconds
+    refetchInterval: 60 * 1000, // Refetch every minute
+  });
+}
