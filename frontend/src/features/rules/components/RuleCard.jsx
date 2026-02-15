@@ -1,8 +1,3 @@
-/**
- * RuleCard Component
- * Displays a single rule with status, triggers, actions, and quick actions
- */
-
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/shared/lib/constants';
 import { formatDate } from '@/shared/lib/utils';
@@ -15,7 +10,6 @@ export default function RuleCard({ rule, onToggle, onDelete, isToggling, isDelet
 
   return (
     <div className="group relative rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 transition-all duration-200 hover:border-white/[0.1] hover:bg-white/[0.04]">
-      {/* Top row: name + toggle */}
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <Link
@@ -38,7 +32,6 @@ export default function RuleCard({ rule, onToggle, onDelete, isToggling, isDelet
         />
       </div>
 
-      {/* Metadata badges */}
       <div className="mt-3.5 flex flex-wrap items-center gap-2">
         <Badge variant={rule.isActive ? 'success' : 'neutral'}>
           {rule.isActive ? 'Active' : 'Inactive'}
@@ -46,7 +39,7 @@ export default function RuleCard({ rule, onToggle, onDelete, isToggling, isDelet
 
         {rule.priority > 0 && (
           <Badge
-            variant={rule.priority >= 70 ? 'danger' : rule.priority >= 40 ? 'warning' : 'info'}
+            variant={rule.priority >= 4 ? 'danger' : rule.priority >= 2 ? 'warning' : 'info'}
           >
             Priority {rule.priority}
           </Badge>
@@ -91,14 +84,12 @@ export default function RuleCard({ rule, onToggle, onDelete, isToggling, isDelet
         </Badge>
       </div>
 
-      {/* Footer: meta + actions */}
       <div className="mt-4 flex items-center justify-between border-t border-white/[0.04] pt-3.5">
         <div className="flex items-center gap-3 text-xs text-slate-600">
           {rule.createdBy && <span>by {rule.createdBy}</span>}
           {rule.createdAt && <span>{formatDate(rule.createdAt)}</span>}
         </div>
 
-        {/* Action buttons */}
         <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
           <Link
             to={ROUTES.EDIT_RULE(rule.id)}

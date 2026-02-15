@@ -1,8 +1,3 @@
-/**
- * Rules List Page
- * Filterable, searchable, paginated rules list with delete & toggle
- */
-
 import { useState, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/shared/lib/constants';
@@ -26,7 +21,6 @@ const SORT_OPTIONS = [
 ];
 
 export default function RulesPage() {
-  // ── Filters & pagination state ──────────────────────
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -35,7 +29,6 @@ export default function RulesPage() {
   const [page, setPage] = useState(1);
   const limit = 12;
 
-  // Debounce search input
   const debouncedSetSearch = useMemo(
     () =>
       debounce((val) => {
@@ -53,7 +46,6 @@ export default function RulesPage() {
     [debouncedSetSearch]
   );
 
-  // Build query params
   const queryParams = useMemo(() => {
     const params = { page, limit, sortBy, sortOrder };
     if (debouncedSearch) params.search = debouncedSearch;
@@ -61,17 +53,14 @@ export default function RulesPage() {
     return params;
   }, [page, limit, sortBy, sortOrder, debouncedSearch, statusFilter]);
 
-  // ── Data fetching ───────────────────────────────────
   const { data, isLoading, isError, error, refetch } = useRules(queryParams);
   const rules = data?.data ?? [];
   const totalPages = data?.totalPages ?? 1;
   const total = data?.total ?? 0;
 
-  // ── Mutations ───────────────────────────────────────
   const deleteMutation = useDeleteRule();
   const toggleMutation = useToggleRule();
 
-  // ── Delete confirmation state ───────────────────────
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const handleDeleteConfirm = useCallback(() => {
@@ -83,7 +72,6 @@ export default function RulesPage() {
 
   const handleToggle = useCallback((id) => toggleMutation.mutate(id), [toggleMutation]);
 
-  // ── Filter reset ────────────────────────────────────
   const hasFilters = debouncedSearch || statusFilter;
   const resetFilters = useCallback(() => {
     setSearch('');
@@ -92,10 +80,8 @@ export default function RulesPage() {
     setPage(1);
   }, []);
 
-  // ── Render ──────────────────────────────────────────
   return (
     <div className="space-y-6">
-      {/* Page header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Rules</h1>
@@ -120,14 +106,11 @@ export default function RulesPage() {
         </Link>
       </div>
 
-      {/* Filters toolbar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        {/* Search */}
         <div className="flex-1 sm:max-w-xs">
-          <Input placeholder="Search rules..." value={search} onChange={handleSearchChange} />
+          <Input placeholder="Search rules..." value={search} onChange={handleSearchChange} maxLength={100} />
         </div>
 
-        {/* Status filter */}
         <div className="w-40">
           <Select
             value={statusFilter}
@@ -142,7 +125,6 @@ export default function RulesPage() {
           </Select>
         </div>
 
-        {/* Sort */}
         <div className="w-44">
           <Select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
             {SORT_OPTIONS.map((opt) => (
@@ -153,7 +135,6 @@ export default function RulesPage() {
           </Select>
         </div>
 
-        {/* Sort direction */}
         <button
           onClick={() => setSortOrder((o) => (o === 'asc' ? 'desc' : 'asc'))}
           className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-white"
@@ -174,7 +155,6 @@ export default function RulesPage() {
           </svg>
         </button>
 
-        {/* Clear filters */}
         {hasFilters && (
           <Button variant="ghost" size="sm" onClick={resetFilters}>
             Clear
@@ -182,7 +162,6 @@ export default function RulesPage() {
         )}
       </div>
 
-      {/* Content */}
       {isLoading ? (
         <PageLoader message="Loading rules..." />
       ) : isError ? (
@@ -232,7 +211,6 @@ export default function RulesPage() {
             deletingId={deleteMutation.isPending ? deleteMutation.variables : null}
           />
 
-          {/* Pagination */}
           {totalPages > 1 && (
             <div className="flex items-center justify-between pt-2">
               <p className="text-sm text-slate-500">
@@ -261,7 +239,6 @@ export default function RulesPage() {
         </>
       )}
 
-      {/* Delete confirmation dialog */}
       <ConfirmDialog
         open={!!deleteTarget}
         title="Delete rule"
