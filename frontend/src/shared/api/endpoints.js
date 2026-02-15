@@ -11,5 +11,9 @@ export const ENDPOINTS = {
   services: {
     base: '/services',
     byId: (id) => `/services/${id}`,
+    triggers: '/services/triggers',
+    actions: '/services/actions',
+    slackChannels: '/services/slack/channels',
+    discordChannels: '/services/discord/channels',
   },
 };

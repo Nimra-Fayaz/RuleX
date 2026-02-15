@@ -11,5 +11,9 @@ export const queryKeys = {
   services: {
     all: ['services'],
     detail: (id) => ['services', id],
+    triggers: ['services', 'triggers'],
+    actions: ['services', 'actions'],
+    slackChannels: ['services', 'slack', 'channels'],
+    discordChannels: ['services', 'discord', 'channels'],
   },
 };
