@@ -133,7 +133,9 @@ export const useWizardStore = create((set, get) => ({
 
   updateTriggerConfig: (config) =>
     set((s) => ({
-      trigger: s.trigger ? { ...s.trigger, triggerConfig: config } : null,
+      trigger: s.trigger
+        ? { ...s.trigger, triggerConfig: { ...s.trigger.triggerConfig, ...config } }
+        : null,
     })),
 
   setAction: (action) => {
@@ -159,7 +161,9 @@ export const useWizardStore = create((set, get) => ({
 
   updateActionConfig: (config) =>
     set((s) => ({
-      action: s.action ? { ...s.action, actionConfig: config } : null,
+      action: s.action
+        ? { ...s.action, actionConfig: { ...s.action.actionConfig, ...config } }
+        : null,
     })),
 
   getPayload: () => {

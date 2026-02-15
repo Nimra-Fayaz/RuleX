@@ -59,12 +59,14 @@ export default function EditRulePage() {
     // Set trigger if exists
     if (rule.triggers?.length > 0) {
       const ruleTrigger = rule.triggers[0];
+      // Match by database ID or by registry ID (stored in triggerName)
       const triggerDef = triggers.find(
-        (t) => t.dbId === ruleTrigger.triggerId || t.id === ruleTrigger.trigger?.serviceTriggerId
+        (t) => t.dbId === ruleTrigger.triggerId || t.id === ruleTrigger.trigger?.triggerName
       );
       
       if (triggerDef) {
         setTriggerDirect(triggerDef);
+        // Merge saved config with the trigger's config
         if (ruleTrigger.triggerConfig) {
           updateTriggerConfig(ruleTrigger.triggerConfig);
         }
@@ -74,12 +76,14 @@ export default function EditRulePage() {
     // Set action if exists
     if (rule.actions?.length > 0) {
       const ruleAction = rule.actions[0];
+      // Match by database ID or by registry ID (stored in actionName)
       const actionDef = actions.find(
-        (a) => a.dbId === ruleAction.actionId || a.id === ruleAction.action?.serviceActionId
+        (a) => a.dbId === ruleAction.actionId || a.id === ruleAction.action?.actionName
       );
 
       if (actionDef) {
         setActionDirect(actionDef);
+        // Merge saved config with the action's config
         if (ruleAction.actionConfig) {
           updateActionConfig(ruleAction.actionConfig);
         }

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -20,11 +21,20 @@ export default function StepBasics() {
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: { ruleName, description, priority },
   });
+
+  // Sync form with wizard store when values change (for edit mode)
+  useEffect(() => {
+    // Only reset if ruleName has a value (indicates data is loaded for edit)
+    if (ruleName) {
+      reset({ ruleName, description: description || '', priority: priority || 0 });
+    }
+  }, [ruleName, description, priority, reset]);
 
   const onSubmit = (data) => {
     setBasics({ ...data, isActive });

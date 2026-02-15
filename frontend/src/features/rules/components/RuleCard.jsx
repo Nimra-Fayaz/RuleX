@@ -90,7 +90,7 @@ export default function RuleCard({ rule, onToggle, onDelete, isToggling, isDelet
           {rule.createdAt && <span>{formatDate(rule.createdAt)}</span>}
         </div>
 
-        <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+        <div className="flex items-center gap-1">
           <Link
             to={ROUTES.EDIT_RULE(rule.id)}
             className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-white/[0.06] hover:text-white"
