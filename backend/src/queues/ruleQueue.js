@@ -1,7 +1,4 @@
-/**
- * Rule Execution Queue
- * Handles scheduled rule execution using BullMQ
- */
+// BullMQ queue for scheduled rule execution
 
 const { Queue } = require('bullmq');
 const { getConnection } = require('./connection');
@@ -10,26 +7,16 @@ const logger = require('../utils/logger');
 const QUEUE_NAME = 'rule-execution';
 const JOB_PREFIX = 'rule';
 
-/** Configurable job retention from env */
 const COMPLETED_JOB_RETENTION = parseInt(process.env.QUEUE_COMPLETED_RETENTION, 10) || 100;
 const FAILED_JOB_RETENTION = parseInt(process.env.QUEUE_FAILED_RETENTION, 10) || 50;
 const MAX_ATTEMPTS = parseInt(process.env.QUEUE_MAX_ATTEMPTS, 10) || 3;
 
 let queue = null;
 
-/**
- * Build a consistent job ID for a rule
- * @param {string} ruleId - Rule UUID
- * @returns {string} Job ID
- */
 function buildJobId(ruleId) {
   return `${JOB_PREFIX}-${ruleId}`;
 }
 
-/**
- * Get or create the rule execution queue (singleton)
- * @returns {Queue} BullMQ Queue instance
- */
 function getQueue() {
   if (!queue) {
     queue = new Queue(QUEUE_NAME, {
@@ -58,19 +45,10 @@ function getQueue() {
   return queue;
 }
 
-/**
- * Schedule a rule for execution
- * @param {Object} params - Schedule parameters
- * @param {string} params.ruleId - Rule ID
- * @param {string} params.scheduleType - 'interval' | 'cron' | 'once'
- * @param {Object} params.scheduleConfig - Schedule configuration
- * @returns {Promise<string>} Job ID
- */
 async function scheduleRule({ ruleId, scheduleType, scheduleConfig }) {
   const q = getQueue();
   const jobId = buildJobId(ruleId);
 
-  // Remove any existing schedule for this rule first
   await removeRuleSchedule(ruleId);
 
   const jobData = {
@@ -115,24 +93,33 @@ async function scheduleRule({ ruleId, scheduleType, scheduleConfig }) {
   return job.id;
 }
 
-/**
- * Remove all scheduled jobs for a rule
- * @param {string} ruleId - Rule ID
- */
+// BullMQ hashes repeat keys internally; we must inspect job data to map repeatJobKey → ruleId
 async function removeRuleSchedule(ruleId) {
   const q = getQueue();
-  const jobId = buildJobId(ruleId);
 
   try {
-    const repeatableJobs = await q.getRepeatableJobs();
-    let removedCount = 0;
-
-    for (const job of repeatableJobs) {
-      if (job.id === jobId || job.key.includes(jobId)) {
-        await q.removeRepeatableByKey(job.key);
-        removedCount++;
-        logger.debug({ ruleId, jobKey: job.key }, 'Removed repeatable job');
+    const repeatKeysToRemove = new Set();
+    const delayed = await q.getJobs(['delayed', 'waiting']);
+    for (const job of delayed) {
+      if (job.data?.ruleId === ruleId && job.repeatJobKey) {
+        repeatKeysToRemove.add(job.repeatJobKey);
       }
+    }
+
+    if (repeatKeysToRemove.size === 0) {
+      const recent = await q.getJobs(['completed', 'failed'], 0, 50);
+      for (const job of recent) {
+        if (job.data?.ruleId === ruleId && job.repeatJobKey) {
+          repeatKeysToRemove.add(job.repeatJobKey);
+        }
+      }
+    }
+
+    let removedCount = 0;
+    for (const key of repeatKeysToRemove) {
+      await q.removeRepeatableByKey(key);
+      removedCount++;
+      logger.debug({ ruleId, jobKey: key }, 'Removed repeatable job');
     }
 
     if (removedCount > 0) {
@@ -143,10 +130,6 @@ async function removeRuleSchedule(ruleId) {
   }
 }
 
-/**
- * Get all scheduled (repeatable) rules
- * @returns {Promise<Array>} List of scheduled jobs with metadata
- */
 async function getScheduledRules() {
   const q = getQueue();
   const repeatableJobs = await q.getRepeatableJobs();
@@ -160,10 +143,6 @@ async function getScheduledRules() {
   }));
 }
 
-/**
- * Get comprehensive queue statistics
- * @returns {Promise<Object>} Queue statistics
- */
 async function getQueueStats() {
   const q = getQueue();
 
@@ -187,36 +166,72 @@ async function getQueueStats() {
   };
 }
 
-/**
- * Pause the queue (no new jobs will be processed)
- */
 async function pauseQueue() {
   const q = getQueue();
   await q.pause();
   logger.info('Rule queue paused');
 }
 
-/**
- * Resume the queue
- */
 async function resumeQueue() {
   const q = getQueue();
   await q.resume();
   logger.info('Rule queue resumed');
 }
 
-/**
- * Drain the queue (remove all waiting and delayed jobs)
- */
 async function drainQueue() {
   const q = getQueue();
   await q.drain();
   logger.info('Rule queue drained');
 }
 
-/**
- * Close the queue gracefully
- */
+// Startup cleanup: remove repeatable jobs for rules that no longer exist in DB
+async function cleanOrphanedJobs() {
+  const { getPrismaClient } = require('../utils/db');
+  const prisma = getPrismaClient();
+  const q = getQueue();
+
+  try {
+    const keyToRuleId = {};
+    const allJobs = await q.getJobs(['delayed', 'waiting', 'completed', 'failed'], 0, 200);
+    for (const job of allJobs) {
+      if (job.data?.ruleId && job.repeatJobKey) {
+        keyToRuleId[job.repeatJobKey] = job.data.ruleId;
+      }
+    }
+
+    const uniqueRuleIds = [...new Set(Object.values(keyToRuleId))];
+    if (uniqueRuleIds.length === 0) return 0;
+
+    const existingRules = await prisma.rule.findMany({
+      where: { id: { in: uniqueRuleIds } },
+      select: { id: true },
+    });
+    const existingIds = new Set(existingRules.map((r) => r.id));
+
+    let removedCount = 0;
+    for (const [key, ruleId] of Object.entries(keyToRuleId)) {
+      if (!existingIds.has(ruleId)) {
+        try {
+          await q.removeRepeatableByKey(key);
+          removedCount++;
+          logger.info({ ruleId, jobKey: key }, 'Removed orphaned repeatable job');
+        } catch (err) {
+          logger.warn({ ruleId, error: err.message }, 'Failed to remove orphaned job');
+        }
+      }
+    }
+
+    if (removedCount > 0) {
+      logger.info({ removedCount }, 'Orphaned scheduled jobs cleaned up');
+    }
+
+    return removedCount;
+  } catch (error) {
+    logger.warn({ error: error.message }, 'Failed to clean orphaned jobs');
+    return 0;
+  }
+}
+
 async function closeQueue() {
   if (queue) {
     await queue.close();
@@ -236,4 +251,5 @@ module.exports = {
   drainQueue,
   closeQueue,
   buildJobId,
+  cleanOrphanedJobs,
 };

@@ -1,10 +1,6 @@
-/**
- * Rule Execution Worker
- * Processes scheduled rule execution jobs from the BullMQ queue
- */
-
 const { Worker } = require('bullmq');
 const { getConnection } = require('../queues/connection');
+const { removeRuleSchedule } = require('../queues/ruleQueue');
 const logger = require('../utils/logger');
 
 const QUEUE_NAME = 'rule-execution';
@@ -12,7 +8,6 @@ const CONCURRENCY = parseInt(process.env.WORKER_CONCURRENCY, 10) || 5;
 
 let worker = null;
 
-/** Simple metrics counter */
 const metrics = {
   processed: 0,
   succeeded: 0,
@@ -21,11 +16,6 @@ const metrics = {
   startedAt: null,
 };
 
-/**
- * Process a rule execution job
- * @param {Object} job - BullMQ Job
- * @returns {Promise<Object>} Execution result
- */
 async function processJob(job) {
   const { ruleId, scheduleType } = job.data;
   const startTime = Date.now();
@@ -41,8 +31,7 @@ async function processJob(job) {
   );
 
   try {
-    // Lazy import to avoid circular dependencies
-    const ruleExecutor = require('../core/ruleExecutor');
+    const ruleExecutor = require('../core/ruleExecutor'); // lazy to avoid circular deps
     const result = await ruleExecutor.executeRule(ruleId);
     const duration = Date.now() - startTime;
 
@@ -66,6 +55,19 @@ async function processJob(job) {
     metrics.failed++;
     metrics.lastProcessedAt = new Date().toISOString();
 
+    if (error.message && error.message.includes('not found')) {
+      logger.warn(
+        { ruleId },
+        'Rule not found — removing orphaned schedule from queue'
+      );
+      try {
+        await removeRuleSchedule(ruleId);
+      } catch (cleanupErr) {
+        logger.warn({ ruleId, error: cleanupErr.message }, 'Failed to cleanup orphaned schedule');
+      }
+      return { success: false, error: error.message, cleaned: true }; // don't rethrow = no retry
+    }
+
     logger.error(
       {
         jobId: job.id,
@@ -81,10 +83,6 @@ async function processJob(job) {
   }
 }
 
-/**
- * Start the worker process
- * @returns {Worker} BullMQ Worker instance
- */
 function startWorker() {
   if (worker) {
     logger.warn('Worker already running');
@@ -94,11 +92,10 @@ function startWorker() {
   worker = new Worker(QUEUE_NAME, processJob, {
     connection: getConnection(),
     concurrency: CONCURRENCY,
-    stalledInterval: 30000, // Check for stalled jobs every 30s
-    maxStalledCount: 2, // Allow 2 stalls before marking as failed
+    stalledInterval: 30000,
+    maxStalledCount: 2,
   });
 
-  // Job lifecycle events
   worker.on('completed', (job, result) => {
     logger.debug(
       {
@@ -137,9 +134,6 @@ function startWorker() {
   return worker;
 }
 
-/**
- * Stop the worker gracefully
- */
 async function stopWorker() {
   if (worker) {
     await worker.close();
@@ -148,10 +142,6 @@ async function stopWorker() {
   }
 }
 
-/**
- * Get worker status and metrics
- * @returns {Object} Worker status with metrics
- */
 function getWorkerStatus() {
   return {
     running: !!worker,
@@ -161,9 +151,6 @@ function getWorkerStatus() {
   };
 }
 
-/**
- * Reset worker metrics
- */
 function resetMetrics() {
   metrics.processed = 0;
   metrics.succeeded = 0;

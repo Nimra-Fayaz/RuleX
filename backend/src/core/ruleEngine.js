@@ -1,22 +1,12 @@
-/**
- * Rule Engine (Singleton)
- * Central manager for rule lifecycle: loading, caching, scheduling, and execution.
- *
- * Responsibilities:
- * - Loads active rules from the database into an in-memory cache
- * - Registers time-based (SCHEDULED) triggers with the scheduler
- * - Keeps cache in sync when rules are created/updated/deleted via API
- * - Tracks execution metrics and lifecycle events
- * - Provides status/health information for admin endpoints
- */
+// Rule engine singleton: loads, caches, schedules, executes rules
 
 const { prisma } = require('../utils/db');
 const { EventEmitter } = require('events');
 const logger = require('../utils/logger');
 const ruleExecutor = require('./ruleExecutor');
 const serviceRegistry = require('./serviceRegistry');
+const { scheduleRule: queueScheduleRule, cleanOrphanedJobs } = require('../queues/ruleQueue');
 
-/** Common Prisma include for loading a full rule */
 const RULE_INCLUDE = {
   triggers: {
     include: {
@@ -36,11 +26,9 @@ class RuleEngine extends EventEmitter {
   constructor() {
     super();
 
-    /** @type {Map<string, Object>} In-memory rule cache */
     this.rules = new Map();
     this.initialized = false;
 
-    /** Execution and lifecycle metrics */
     this._metrics = {
       totalExecutions: 0,
       successfulExecutions: 0,
@@ -51,12 +39,6 @@ class RuleEngine extends EventEmitter {
     };
   }
 
-  // ─── Initialization ────────────────────────────────────
-
-  /**
-   * Initialize the rule engine on server start
-   * Loads all active rules and registers their scheduled triggers
-   */
   async initialize() {
     if (this.initialized) {
       logger.warn('RuleEngine already initialized');
@@ -66,6 +48,8 @@ class RuleEngine extends EventEmitter {
     logger.info('Initializing Rule Engine...');
 
     try {
+      await cleanOrphanedJobs();
+
       const ruleCount = await this.loadRules();
       const scheduledCount = await this.registerScheduledTriggers();
 
@@ -84,12 +68,6 @@ class RuleEngine extends EventEmitter {
     }
   }
 
-  // ─── Rule loading ──────────────────────────────────────
-
-  /**
-   * Load all active rules from the database into memory cache
-   * @returns {Promise<number>} Number of rules loaded
-   */
   async loadRules() {
     logger.info('Loading active rules from database...');
 
@@ -109,10 +87,6 @@ class RuleEngine extends EventEmitter {
     return rules.length;
   }
 
-  /**
-   * Reload rules: unschedule all, reload from DB, re-register triggers
-   * Call this when bulk changes have been made
-   */
   async reloadRules() {
     logger.info('Reloading rules...');
 
@@ -126,12 +100,6 @@ class RuleEngine extends EventEmitter {
     logger.info({ ruleCount, scheduledCount }, 'Rules reloaded successfully');
   }
 
-  // ─── Trigger scheduling ────────────────────────────────
-
-  /**
-   * Register all SCHEDULED triggers with the Time Service
-   * @returns {Promise<number>} Number of triggers registered
-   */
   async registerScheduledTriggers() {
     const timeService = this._getTimeService();
     if (!timeService) return 0;
@@ -173,9 +141,6 @@ class RuleEngine extends EventEmitter {
     return scheduledCount;
   }
 
-  /**
-   * Unschedule all triggers for all loaded rules
-   */
   async unscheduleAllTriggers() {
     const timeService = this._getTimeService();
     if (!timeService) return;
@@ -193,14 +158,6 @@ class RuleEngine extends EventEmitter {
     logger.debug({ errorCount: errors.length }, 'All triggers unscheduled');
   }
 
-  // ─── Rule execution ────────────────────────────────────
-
-  /**
-   * Execute a rule by ID (delegates to ruleExecutor)
-   * @param {string} ruleId - Rule UUID
-   * @param {Object} [triggerData] - Optional trigger data
-   * @returns {Promise<Object>} Execution result
-   */
   async executeRule(ruleId, triggerData = {}) {
     this._metrics.totalExecutions++;
     this._metrics.lastExecutionAt = new Date().toISOString();
@@ -223,13 +180,6 @@ class RuleEngine extends EventEmitter {
     }
   }
 
-  // ─── Single-rule operations (used by API controllers) ──
-
-  /**
-   * Sync a single rule: fetch from DB, update cache, reschedule triggers
-   * Called when a rule is created or updated via the API
-   * @param {string} ruleId - Rule UUID
-   */
   async addOrUpdateRule(ruleId) {
     const rule = await prisma.rule.findUnique({
       where: { id: ruleId },
@@ -241,7 +191,6 @@ class RuleEngine extends EventEmitter {
       return;
     }
 
-    // Always unschedule first
     const timeService = this._getTimeService();
     if (timeService) {
       await timeService.unscheduleRule(ruleId);
@@ -250,7 +199,6 @@ class RuleEngine extends EventEmitter {
     if (rule.isActive) {
       this.rules.set(ruleId, rule);
 
-      // Schedule triggers for the active rule
       if (timeService) {
         for (const ruleTrigger of rule.triggers) {
           if (ruleTrigger.trigger.triggerType !== 'SCHEDULED') continue;
@@ -274,10 +222,6 @@ class RuleEngine extends EventEmitter {
     }
   }
 
-  /**
-   * Remove a rule from memory and unschedule all its triggers
-   * @param {string} ruleId - Rule UUID
-   */
   async removeRule(ruleId) {
     const timeService = this._getTimeService();
     if (timeService) {
@@ -289,30 +233,14 @@ class RuleEngine extends EventEmitter {
     logger.info({ ruleId }, 'Rule removed from engine');
   }
 
-  // ─── Query methods ─────────────────────────────────────
-
-  /**
-   * Get a rule from the in-memory cache
-   * @param {string} ruleId
-   * @returns {Object|undefined}
-   */
   getRule(ruleId) {
     return this.rules.get(ruleId);
   }
 
-  /**
-   * Get all loaded rules
-   * @returns {Array}
-   */
   getAllRules() {
     return Array.from(this.rules.values());
   }
 
-  /**
-   * Find rules that use a specific service
-   * @param {string} serviceName - Service name to filter by
-   * @returns {Array} Matching rules
-   */
   findRulesByService(serviceName) {
     const lowerName = serviceName.toLowerCase();
     return this.getAllRules().filter(
@@ -322,21 +250,10 @@ class RuleEngine extends EventEmitter {
     );
   }
 
-  /**
-   * Check if a rule exists in the cache
-   * @param {string} ruleId
-   * @returns {boolean}
-   */
   hasRule(ruleId) {
     return this.rules.has(ruleId);
   }
 
-  // ─── Status & metrics ──────────────────────────────────
-
-  /**
-   * Get engine status, metrics, and loaded rules summary
-   * @returns {Object}
-   */
   getStatus() {
     return {
       initialized: this.initialized,
@@ -353,11 +270,6 @@ class RuleEngine extends EventEmitter {
     };
   }
 
-  // ─── Shutdown ──────────────────────────────────────────
-
-  /**
-   * Gracefully shutdown: unschedule all triggers and clear cache
-   */
   async shutdown() {
     logger.info('Shutting down Rule Engine...');
 
@@ -369,13 +281,6 @@ class RuleEngine extends EventEmitter {
     logger.info('Rule Engine shutdown complete');
   }
 
-  // ─── Private helpers ───────────────────────────────────
-
-  /**
-   * Get the Time Service from registry (or null if unavailable)
-   * @returns {Object|null}
-   * @private
-   */
   _getTimeService() {
     const timeService = serviceRegistry.getService('time');
     if (!timeService || typeof timeService.scheduleRule !== 'function') {
@@ -384,27 +289,34 @@ class RuleEngine extends EventEmitter {
     return timeService;
   }
 
-  /**
-   * Schedule a single trigger for a rule
-   * @param {Object} timeService
-   * @param {string} ruleId
-   * @param {Object} ruleTrigger
-   * @returns {Promise<boolean>} true if scheduled
-   * @private
-   */
   async _scheduleOneTrigger(timeService, ruleId, ruleTrigger) {
     const { trigger, triggerConfig } = ruleTrigger;
+    const triggerName = trigger.triggerName.toLowerCase();
 
-    const triggerDef = timeService.triggers?.find(
-      (t) => t.id === trigger.triggerName.toLowerCase()
-    );
+    // Try trigger's own service first (e.g. Weather Service for weather triggers)
+    const serviceName = trigger.service?.serviceName?.toLowerCase();
+    const ownerService = serviceName ? serviceRegistry.getService(serviceName) : null;
 
-    if (!triggerDef) return false;
+    if (ownerService && typeof ownerService.getScheduleConfig === 'function') {
+      const triggerDef = ownerService.triggers?.find((t) => t.id === triggerName);
+      if (triggerDef) {
+        const { scheduleType, scheduleConfig } = ownerService.getScheduleConfig(triggerDef, triggerConfig);
+        await queueScheduleRule({ ruleId, scheduleType, scheduleConfig });
+        return true;
+      }
+    }
 
-    await timeService.scheduleRule(ruleId, triggerDef, triggerConfig);
-    return true;
+    // Fallback: Time Service
+    if (timeService) {
+      const triggerDef = timeService.triggers?.find((t) => t.id === triggerName);
+      if (triggerDef) {
+        await timeService.scheduleRule(ruleId, triggerDef, triggerConfig);
+        return true;
+      }
+    }
+
+    return false;
   }
 }
 
-// Export singleton instance
 module.exports = new RuleEngine();
