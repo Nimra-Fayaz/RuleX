@@ -39,3 +39,7 @@ prisma/*.db-journal
 *.csv
 /data/
 backend/data/
+
+# storage
+storage/*
+!storage/.gitkeep
