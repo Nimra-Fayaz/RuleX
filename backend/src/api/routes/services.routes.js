@@ -15,7 +15,13 @@ router.get('/triggers', servicesController.getAllTriggers);
 // GET /api/services/actions - Get all actions from all services
 router.get('/actions', servicesController.getAllActions);
 
-// GET /api/services/:id - Get single service details (must be after /triggers and /actions)
+// GET /api/services/slack/channels - List Slack workspace channels
+router.get('/slack/channels', servicesController.getSlackChannels);
+
+// GET /api/services/discord/channels - List Discord server channels
+router.get('/discord/channels', servicesController.getDiscordChannels);
+
+// GET /api/services/:id - Get single service details (must be last - catches :id param)
 router.get('/:id', servicesController.getById);
 
 module.exports = router;
