@@ -1,10 +1,4 @@
-/**
- * Weather Service Triggers
- * Defines all available triggers for the weather service
- */
-
 const triggers = [
-  // ============ TEMPERATURE TRIGGERS ============
   {
     id: 'temperature',
     name: 'Temperature',
@@ -117,8 +111,6 @@ const triggers = [
       required: ['operator', 'value'],
     },
   },
-
-  // ============ ATMOSPHERIC TRIGGERS ============
   {
     id: 'humidity',
     name: 'Humidity',
@@ -231,8 +223,6 @@ const triggers = [
       required: ['operator', 'value'],
     },
   },
-
-  // ============ VISIBILITY & CLOUDS TRIGGERS ============
   {
     id: 'visibility',
     name: 'Visibility',
@@ -289,8 +279,6 @@ const triggers = [
       required: ['operator', 'value'],
     },
   },
-
-  // ============ WIND TRIGGERS ============
   {
     id: 'wind_speed',
     name: 'Wind Speed',
@@ -347,8 +335,6 @@ const triggers = [
       required: ['operator', 'value'],
     },
   },
-
-  // ============ WEATHER CONDITION TRIGGER ============
   {
     id: 'weather_condition',
     name: 'Weather Condition',
@@ -388,8 +374,6 @@ const triggers = [
       required: ['operator', 'value'],
     },
   },
-
-  // ============ SUN POSITION TRIGGER ============
   {
     id: 'sun_position',
     name: 'Sun Position',
@@ -412,11 +396,66 @@ const triggers = [
       required: ['value'],
     },
   },
+  {
+    id: 'todays_weather_report',
+    name: "Today's Weather Report",
+    description:
+      "Retrieves today's current weather report at the time you specify for your chosen location",
+    triggerType: 'SCHEDULED',
+    configSchema: {
+      type: 'object',
+      properties: {
+        time: {
+          type: 'string',
+          pattern: '^([01]?[0-9]|2[0-3]):[0-5][0-9]$',
+          description: 'Time of day to fetch the report (HH:MM, 24-hour)',
+          placeholder: '08:00',
+        },
+        location: {
+          type: 'object',
+          description: 'Location to fetch weather for',
+        },
+      },
+      required: ['time', 'location'],
+    },
+    provides: [
+      'temperature', 'feelsLike', 'tempMin', 'tempMax',
+      'humidity', 'pressure', 'windSpeed', 'windDirection',
+      'visibility', 'clouds', 'condition', 'conditionDetail',
+      'location', 'country', 'sunrise', 'sunset',
+    ],
+  },
+  {
+    id: 'tomorrows_weather_report',
+    name: "Tomorrow's Weather Report",
+    description:
+      "Retrieves tomorrow's weather forecast at the time you specify, depending on when forecast data is updated",
+    triggerType: 'SCHEDULED',
+    configSchema: {
+      type: 'object',
+      properties: {
+        time: {
+          type: 'string',
+          pattern: '^([01]?[0-9]|2[0-3]):[0-5][0-9]$',
+          description: 'Time of day to fetch the forecast (HH:MM, 24-hour)',
+          placeholder: '21:00',
+        },
+        location: {
+          type: 'object',
+          description: 'Location to fetch weather for',
+        },
+      },
+      required: ['time', 'location'],
+    },
+    provides: [
+      'temperature', 'feelsLike', 'tempMin', 'tempMax',
+      'humidity', 'pressure', 'windSpeed', 'windDirection',
+      'visibility', 'clouds', 'condition', 'conditionDetail',
+      'location', 'country', 'sunrise', 'sunset',
+    ],
+  },
 ];
 
-/**
- * Operator labels for UI display
- */
 const operatorLabels = {
   gt: 'greater than (>)',
   lt: 'less than (<)',
@@ -426,17 +465,8 @@ const operatorLabels = {
   neq: 'not equals (≠)',
 };
 
-/**
- * Evaluate a trigger condition against weather data
- * @param {Object} trigger - Trigger definition
- * @param {Object} config - User's trigger configuration (operator, value)
- * @param {Object} data - Weather data (raw field)
- * @returns {boolean} Whether the condition is met
- */
 function evaluateTrigger(trigger, config, data) {
   const fieldValue = data[trigger.field];
-  
-  // Handle null/undefined values
   if (fieldValue === null || fieldValue === undefined) {
     return false;
   }

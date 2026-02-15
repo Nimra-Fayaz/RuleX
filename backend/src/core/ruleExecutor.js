@@ -1,24 +1,11 @@
-/**
- * Rule Executor
- * Core execution engine: fetches trigger data (ingredients), runs actions
- * sequentially, and logs results to the database.
- *
- * Supports:
- * - Per-action duration tracking
- * - Configurable execution timeout
- * - Safe database logging (won't break execution flow)
- * - Dry-run / test mode
- * - Execution history queries
- */
+// Rule execution: fetches trigger data, runs actions sequentially, logs to DB
 
 const { prisma } = require('../utils/db');
 const logger = require('../utils/logger');
 const serviceRegistry = require('./serviceRegistry');
 
-/** Default execution timeout in ms (0 = no timeout) */
 const EXECUTION_TIMEOUT_MS = parseInt(process.env.RULE_EXECUTION_TIMEOUT_MS, 10) || 0;
 
-/** Common Prisma include for loading a rule with all relations */
 const RULE_INCLUDE = {
   triggers: {
     include: {
@@ -34,18 +21,12 @@ const RULE_INCLUDE = {
   },
 };
 
-/**
- * Execute a rule by ID
- * @param {string} ruleId - Rule UUID
- * @returns {Promise<Object>} Execution result
- */
 async function executeRule(ruleId) {
   const startTime = Date.now();
 
   logger.info({ ruleId }, 'Starting rule execution');
 
   try {
-    // 1. Fetch the rule with all relations
     const rule = await fetchRule(ruleId);
 
     if (!rule.isActive) {
@@ -58,7 +39,6 @@ async function executeRule(ruleId) {
       });
     }
 
-    // 2. Gather trigger data (ingredients from all triggers)
     const ingredients = await gatherIngredients(rule.triggers);
 
     logger.debug(
@@ -66,16 +46,13 @@ async function executeRule(ruleId) {
       'Gathered trigger ingredients'
     );
 
-    // 3. Execute all actions sequentially with optional timeout
     const actionResults = await executeActions(rule, ingredients);
 
-    // 4. Build final result
     const executionTimeMs = Date.now() - startTime;
     const successCount = actionResults.filter((r) => r.success).length;
     const failCount = actionResults.length - successCount;
     const allSuccessful = failCount === 0;
 
-    // 5. Log to database (non-blocking on failure)
     await safeLogExecution(ruleId, {
       status: allSuccessful ? 'SUCCESS' : 'FAILED',
       triggerData: ingredients,
@@ -124,14 +101,6 @@ async function executeRule(ruleId) {
   }
 }
 
-// ─── Internal helpers ────────────────────────────────────
-
-/**
- * Fetch a rule with full relations or throw
- * @param {string} ruleId
- * @returns {Promise<Object>} Rule object
- * @throws {Error} If rule not found
- */
 async function fetchRule(ruleId) {
   const rule = await prisma.rule.findUnique({
     where: { id: ruleId },
@@ -145,12 +114,6 @@ async function fetchRule(ruleId) {
   return rule;
 }
 
-/**
- * Execute all actions for a rule sequentially
- * @param {Object} rule - Full rule object
- * @param {Object} ingredients - Data from triggers
- * @returns {Promise<Array>} Array of action results
- */
 async function executeActions(rule, ingredients) {
   const results = [];
 
@@ -165,7 +128,6 @@ async function executeActions(rule, ingredients) {
     try {
       let result;
 
-      // Apply timeout if configured
       if (EXECUTION_TIMEOUT_MS > 0) {
         result = await withTimeout(
           executeAction(ruleAction, ingredients),
@@ -176,9 +138,18 @@ async function executeActions(rule, ingredients) {
         result = await executeAction(ruleAction, ingredients);
       }
 
+      const actionSuccess = result?.success !== false;
+
+      if (!actionSuccess) {
+        logger.warn(
+          { ...actionMeta, error: result?.error },
+          'Action returned failure result'
+        );
+      }
+
       results.push({
         ...actionMeta,
-        success: true,
+        success: actionSuccess,
         durationMs: Date.now() - actionStart,
         result,
       });
@@ -204,13 +175,6 @@ async function executeActions(rule, ingredients) {
   return results;
 }
 
-/**
- * Gather ingredients (data) from all triggers
- * Merges data from each trigger's service into a single object
- *
- * @param {Array} ruleTriggers - Rule trigger configurations
- * @returns {Promise<Object>} Combined ingredients from all triggers
- */
 async function gatherIngredients(ruleTriggers) {
   const ingredients = {
     timestamp: new Date().toISOString(),
@@ -226,7 +190,6 @@ async function gatherIngredients(ruleTriggers) {
       continue;
     }
 
-    // Get structured trigger data from the service
     if (typeof service.getTriggerData === 'function') {
       const triggerDef = service.triggers?.find((t) => t.id === trigger.triggerName.toLowerCase());
       if (triggerDef) {
@@ -242,7 +205,6 @@ async function gatherIngredients(ruleTriggers) {
       }
     }
 
-    // Fetch external data if the service supports it (e.g. weather API)
     if (typeof service.fetch === 'function' && triggerConfig.location) {
       try {
         const fetchedData = await service.fetch(triggerConfig.location);
@@ -255,19 +217,17 @@ async function gatherIngredients(ruleTriggers) {
       }
     }
 
-    // Include raw trigger config as additional ingredients
-    Object.assign(ingredients, triggerConfig);
+    // Don't overwrite service data with raw config
+    for (const [key, val] of Object.entries(triggerConfig)) {
+      if (!(key in ingredients)) {
+        ingredients[key] = val;
+      }
+    }
   }
 
   return ingredients;
 }
 
-/**
- * Execute a single action via its service
- * @param {Object} ruleAction - Rule action from DB
- * @param {Object} ingredients - Available data from triggers
- * @returns {Promise<Object>} Action result
- */
 async function executeAction(ruleAction, ingredients) {
   const { action, actionConfig } = ruleAction;
   const serviceName = action.service.serviceName.toLowerCase();
@@ -294,23 +254,10 @@ async function executeAction(ruleAction, ingredients) {
   return service.executeAction(actionDef.id, actionConfig, ingredients);
 }
 
-// ─── Utility functions ───────────────────────────────────
-
-/**
- * Build a standardized execution result object
- * @param {string} ruleId
- * @param {Object} data - Result data
- * @returns {Object}
- */
 function buildResult(ruleId, data) {
   return { ruleId, ...data };
 }
 
-/**
- * Safely log execution to DB — errors here won't propagate
- * @param {string} ruleId
- * @param {Object} data - Execution log data
- */
 async function safeLogExecution(ruleId, data) {
   try {
     await prisma.ruleExecution.create({
@@ -321,13 +268,6 @@ async function safeLogExecution(ruleId, data) {
   }
 }
 
-/**
- * Wrap a promise with a timeout
- * @param {Promise} promise - The promise to wrap
- * @param {number} ms - Timeout in milliseconds
- * @param {string} message - Error message on timeout
- * @returns {Promise}
- */
 function withTimeout(promise, ms, message) {
   let timer;
   const timeout = new Promise((_, reject) => {
@@ -337,11 +277,6 @@ function withTimeout(promise, ms, message) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-/**
- * Test execute a rule (dry run) — gathers ingredients without running actions
- * @param {string} ruleId - Rule UUID
- * @returns {Promise<Object>} What would happen if the rule executed
- */
 async function testRule(ruleId) {
   const rule = await prisma.rule.findUnique({
     where: { id: ruleId },
@@ -373,12 +308,6 @@ async function testRule(ruleId) {
   };
 }
 
-/**
- * Get recent execution history for a rule
- * @param {string} ruleId - Rule UUID
- * @param {number} [limit=10] - Max number of records
- * @returns {Promise<Array>} Recent executions
- */
 async function getExecutionHistory(ruleId, limit = 10) {
   return prisma.ruleExecution.findMany({
     where: { ruleId },

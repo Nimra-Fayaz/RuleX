@@ -1,7 +1,4 @@
-/**
- * Service Registry
- * Discovers and manages plugin services
- */
+// Service registry: discovers and manages plugin services
 
 const fs = require('fs');
 const path = require('path');
@@ -12,30 +9,21 @@ class ServiceRegistry {
   constructor() {
     this.services = new Map();
     this.initialized = false;
-    this.validationEnabled = true; // Can be disabled for testing
+    this.validationEnabled = true;
   }
 
-  /**
-   * Register a service
-   * @param {object} service - Service definition
-   * @param {object} [options] - Registration options
-   * @param {boolean} [options.skipValidation=false] - Skip validation
-   */
   register(service, options = {}) {
     if (!service.id) {
       throw new Error('Service must have an id');
     }
 
-    // Validate service if enabled
     if (this.validationEnabled && !options.skipValidation) {
       const validation = validateService(service);
 
-      // Log warnings
       for (const warning of validation.warnings) {
         logger.warn(warning);
       }
 
-      // Throw on errors
       if (!validation.valid) {
         const errorMsg = `Service validation failed:\n${validation.errors.join('\n')}`;
         logger.error(
@@ -50,18 +38,10 @@ class ServiceRegistry {
     logger.info({ serviceId: service.id, name: service.name }, 'Service registered');
   }
 
-  /**
-   * Enable or disable validation
-   * @param {boolean} enabled
-   */
   setValidationEnabled(enabled) {
     this.validationEnabled = enabled;
   }
 
-  /**
-   * Auto-discover services from the services directory
-   * @param {string} servicesPath - Path to services directory
-   */
   autoDiscover(servicesPath) {
     if (!fs.existsSync(servicesPath)) {
       logger.warn({ servicesPath }, 'Services directory not found');
@@ -94,9 +74,6 @@ class ServiceRegistry {
     logger.info({ count: this.services.size }, 'Service auto-discovery completed');
   }
 
-  /**
-   * Initialize all registered services
-   */
   async initializeAll() {
     if (this.initialized) {
       return;
@@ -122,9 +99,6 @@ class ServiceRegistry {
     this.initialized = true;
   }
 
-  /**
-   * Shutdown all registered services
-   */
   async shutdownAll() {
     for (const [id, service] of this.services) {
       if (typeof service.shutdown === 'function') {
@@ -146,27 +120,22 @@ class ServiceRegistry {
     this.initialized = false;
   }
 
-  /**
-   * Get a service by ID
-   * @param {string} id - Service ID
-   * @returns {object|undefined} Service definition
-   */
-  getService(id) {
-    return this.services.get(id);
+  getService(idOrName) {
+    const byId = this.services.get(idOrName);
+    if (byId) return byId;
+
+    // DB service name may differ from registry id (e.g. "weather service" → "weather")
+    const lower = idOrName.toLowerCase();
+    for (const svc of this.services.values()) {
+      if (svc.name && svc.name.toLowerCase() === lower) return svc;
+    }
+    return undefined;
   }
 
-  /**
-   * Get all registered services
-   * @returns {Array} Array of service definitions
-   */
   getAllServices() {
     return Array.from(this.services.values());
   }
 
-  /**
-   * Get all services formatted for API response
-   * @returns {Array} Array of service summaries
-   */
   getAllServicesForAPI() {
     return Array.from(this.services.values()).map((service) => ({
       id: service.id,
@@ -179,10 +148,6 @@ class ServiceRegistry {
     }));
   }
 
-  /**
-   * Get all triggers from all services
-   * @returns {Array} Array of triggers with service context
-   */
   getAllTriggers() {
     const allTriggers = [];
 
@@ -201,10 +166,6 @@ class ServiceRegistry {
     return allTriggers;
   }
 
-  /**
-   * Get all actions from all services
-   * @returns {Array} Array of actions with service context
-   */
   getAllActions() {
     const allActions = [];
 
@@ -223,12 +184,6 @@ class ServiceRegistry {
     return allActions;
   }
 
-  /**
-   * Get a specific trigger by service and trigger ID
-   * @param {string} serviceId - Service ID
-   * @param {string} triggerId - Trigger ID
-   * @returns {object|undefined} Trigger definition
-   */
   getTrigger(serviceId, triggerId) {
     const service = this.services.get(serviceId);
     if (!service || !service.triggers) {
@@ -237,12 +192,6 @@ class ServiceRegistry {
     return service.triggers.find((t) => t.id === triggerId);
   }
 
-  /**
-   * Get a specific action by service and action ID
-   * @param {string} serviceId - Service ID
-   * @param {string} actionId - Action ID
-   * @returns {object|undefined} Action definition
-   */
   getAction(serviceId, actionId) {
     const service = this.services.get(serviceId);
     if (!service || !service.actions) {

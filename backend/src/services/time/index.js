@@ -1,7 +1,4 @@
-/**
- * Time Service
- * Provides time-based triggers for rule automation using BullMQ scheduling
- */
+// Time-based triggers via BullMQ scheduling
 
 const {
   scheduleRule,
@@ -17,15 +14,11 @@ const {
 } = require('./sunCalculator');
 const logger = require('../../utils/logger');
 
-/** Constants */
 const DEFAULT_TIMEZONE = process.env.DEFAULT_TIMEZONE || 'Europe/Paris';
 const MIN_INTERVAL_MINUTES = 1;
 const MAX_INTERVAL_MINUTES = 1440; // 24 hours
 const MAX_OFFSET_MINUTES = 120;
 
-/**
- * Day-of-week mapping to cron format (0 = Sunday)
- */
 const DAY_MAP = {
   SUN: 0,
   MON: 1,
@@ -36,12 +29,6 @@ const DAY_MAP = {
   SAT: 6,
 };
 
-/**
- * Validate trigger configuration before scheduling
- * @param {string} triggerId - Trigger type ID
- * @param {Object} config - User config
- * @throws {Error} If config is invalid
- */
 function validateTriggerConfig(triggerId, config) {
   switch (triggerId) {
     case 'interval':
@@ -99,9 +86,6 @@ function validateTriggerConfig(triggerId, config) {
   }
 }
 
-/**
- * Time Service Definition
- */
 const timeService = {
   id: 'time',
   name: 'Time Service',
@@ -110,9 +94,6 @@ const timeService = {
   serviceType: 'TIME',
   protocol: 'INTERNAL',
 
-  /**
-   * Triggers provided by this service
-   */
   triggers: [
     {
       id: 'interval',
@@ -268,16 +249,8 @@ const timeService = {
 
   actions: [],
 
-  /**
-   * Convert trigger config to BullMQ schedule parameters
-   * @param {Object} trigger - Trigger definition
-   * @param {Object} config - User's trigger config
-   * @returns {{ scheduleType: string, scheduleConfig: Object }}
-   */
   getScheduleConfig(trigger, config) {
     const triggerId = trigger.id;
-
-    // Validate before converting
     validateTriggerConfig(triggerId, config);
 
     switch (triggerId) {
@@ -351,13 +324,6 @@ const timeService = {
     }
   },
 
-  /**
-   * Schedule a rule with the BullMQ queue
-   * @param {string} ruleId - Rule ID
-   * @param {Object} trigger - Trigger definition
-   * @param {Object} config - Trigger config
-   * @returns {Promise<Object>} Schedule result
-   */
   async scheduleRule(ruleId, trigger, config) {
     const { scheduleType, scheduleConfig } = this.getScheduleConfig(trigger, config);
 
@@ -372,21 +338,11 @@ const timeService = {
     return { jobId, scheduleType, scheduleConfig };
   },
 
-  /**
-   * Remove a rule's schedule from the queue
-   * @param {string} ruleId - Rule ID
-   */
   async unscheduleRule(ruleId) {
     logger.info({ ruleId }, 'Removing rule schedule');
     await removeRuleSchedule(ruleId);
   },
 
-  /**
-   * Get trigger data (ingredients) when a trigger fires
-   * @param {Object} trigger - Trigger definition
-   * @param {Object} config - Trigger config
-   * @returns {Object} Data available to actions
-   */
   getTriggerData(trigger, config) {
     const now = new Date();
     const data = {
@@ -427,27 +383,14 @@ const timeService = {
     return data;
   },
 
-  /**
-   * Get all scheduled rules from the queue
-   * @returns {Promise<Array>} Scheduled rule list
-   */
   async getScheduledRules() {
     return getScheduledRules();
   },
 
-  /**
-   * Get queue statistics
-   * @returns {Promise<Object>} Queue stats
-   */
   async getStats() {
     return getQueueStats();
   },
 
-  /**
-   * Get sun times for a location
-   * @param {string} location - Location name or coords
-   * @returns {Object} Sun times for the location
-   */
   getSunTimes(location) {
     const coords = getLocationCoords(location);
     const times = getSunTimes(coords.lat, coords.lng);
@@ -466,9 +409,6 @@ const timeService = {
     };
   },
 
-  /**
-   * Initialize the service
-   */
   async initialize() {
     logger.info(
       { defaultTimezone: DEFAULT_TIMEZONE, availableLocations: getAvailableLocations() },
@@ -477,10 +417,6 @@ const timeService = {
     return true;
   },
 
-  /**
-   * Health check
-   * @returns {Promise<Object>} Health status
-   */
   async healthCheck() {
     try {
       const stats = await this.getStats();

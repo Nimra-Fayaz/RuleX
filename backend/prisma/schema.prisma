@@ -18,6 +18,7 @@ enum ServiceType {
   STORAGE
   TIME
   SENSOR
+  NOTIFICATION
 }
 
 enum Protocol {
@@ -42,6 +43,8 @@ enum ActionType {
   COMMAND
   QUERY
   WRITE
+  NOTIFY
+  WEBHOOK
 }
 
 enum ExecutionStatus {

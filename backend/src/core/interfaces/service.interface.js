@@ -36,7 +36,7 @@ const REQUIRED_SERVICE_FIELDS = ['id', 'name', 'description', 'serviceType', 'pr
 /**
  * Valid service types
  */
-const VALID_SERVICE_TYPES = ['WEATHER', 'HEATING', 'STORAGE', 'TIME', 'PRESENCE', 'NOTIFICATION'];
+const VALID_SERVICE_TYPES = ['WEATHER', 'HEATING', 'STORAGE', 'TIME', 'PRESENCE', 'NOTIFICATION', 'SENSOR'];
 
 /**
  * Valid protocols

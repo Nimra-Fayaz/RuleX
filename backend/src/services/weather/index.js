@@ -1,7 +1,4 @@
-/**
- * Weather Service Definition
- * Provides weather data triggers from OpenWeatherMap API
- */
+// Weather service – OpenWeatherMap API triggers
 
 const { triggers, evaluateTrigger } = require('./triggers');
 const weatherClient = require('./weatherClient');
@@ -9,46 +6,100 @@ const logger = require('../../utils/logger');
 const { validateConfig, isConfigured } = require('../../config/weather.config');
 
 module.exports = {
-  // Service metadata
   id: 'weather',
   name: 'Weather Service',
   description: 'Weather data and triggers from OpenWeatherMap API',
-  
-  // Database enum mappings
   serviceType: 'WEATHER',
   protocol: 'HTTP',
-  
-  // All available triggers (14 total)
   triggers,
-  
-  // Weather service has no actions (read-only)
   actions: [],
 
-  /**
-   * Fetch current weather data
-   * @param {string} [location] - Location to fetch weather for
-   * @returns {Promise<Object>} Weather data
-   */
-  async fetchData(location) {
-    return await weatherClient.fetchCurrentWeather(location);
+  _resolveLocation(loc) {
+    if (!loc) return undefined;
+    if (typeof loc === 'string') return loc;
+    if (loc.lat !== undefined && loc.lng !== undefined) {
+      return loc.name || `${loc.lat},${loc.lng}`;
+    }
+    return String(loc);
   },
 
-  /**
-   * Get coordinates for a location
-   * @param {string} location - Location string (e.g., "Paris,FR")
-   * @returns {Promise<Object>} Coordinates
-   */
+  async fetchData(location) {
+    return await weatherClient.fetchCurrentWeather(this._resolveLocation(location));
+  },
+
+  async fetch(location) {
+    const weather = await this.fetchData(location);
+    const userLocationName = typeof location === 'object' ? location.name : null;
+
+    return {
+      temperature: weather.temperature.current,
+      feelsLike: weather.temperature.feelsLike,
+      tempMin: weather.temperature.min,
+      tempMax: weather.temperature.max,
+      humidity: weather.atmosphere.humidity,
+      pressure: weather.atmosphere.pressure,
+      windSpeed: weather.wind.speed,
+      windDirection: weather.wind.direction,
+      visibility: weather.visibility,
+      clouds: weather.clouds,
+      condition: weather.condition.main,
+      conditionDetail: weather.condition.description,
+      location: userLocationName || weather.location.name || this._resolveLocation(location),
+      country: weather.location.country,
+      sunrise: weather.sun.sunrise,
+      sunset: weather.sun.sunset,
+    };
+  },
+
+  async getTriggerData(triggerDef, config) {
+    const loc = config.location || undefined;
+    const weather = await this.fetchData(loc);
+    const userLocationName = typeof loc === 'object' ? loc.name : null;
+
+    return {
+      triggerName: triggerDef.name,
+      temperature: weather.temperature.current,
+      feelsLike: weather.temperature.feelsLike,
+      tempMin: weather.temperature.min,
+      tempMax: weather.temperature.max,
+      humidity: weather.atmosphere.humidity,
+      pressure: weather.atmosphere.pressure,
+      windSpeed: weather.wind.speed,
+      windDirection: weather.wind.direction,
+      visibility: weather.visibility,
+      clouds: weather.clouds,
+      condition: weather.condition.main,
+      conditionDetail: weather.condition.description,
+      location: userLocationName || weather.location.name || this._resolveLocation(loc),
+      country: weather.location.country,
+      sunrise: weather.sun.sunrise,
+      sunset: weather.sun.sunset,
+    };
+  },
+
+  getScheduleConfig(trigger, config) {
+    const DEFAULT_TIMEZONE = process.env.DEFAULT_TIMEZONE || 'Europe/Paris';
+
+    if (!config.time || !/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(config.time)) {
+      throw new Error('Weather report trigger requires a valid time in HH:MM format (24-hour)');
+    }
+
+    const [hours, minutes] = config.time.split(':').map(Number);
+    const cron = `0 ${minutes} ${hours} * * *`;
+
+    return {
+      scheduleType: 'cron',
+      scheduleConfig: {
+        cron,
+        timezone: config.timezone || DEFAULT_TIMEZONE,
+      },
+    };
+  },
+
   async geocode(location) {
     return await weatherClient.geocode(location);
   },
 
-  /**
-   * Evaluate a trigger against current weather data
-   * @param {string} triggerId - Trigger ID
-   * @param {Object} config - Trigger configuration (operator, value)
-   * @param {Object} weatherData - Weather data from fetchData()
-   * @returns {boolean} Whether trigger condition is met
-   */
   evaluateTrigger(triggerId, config, weatherData) {
     const trigger = triggers.find((t) => t.id === triggerId);
     if (!trigger) {
@@ -68,28 +119,15 @@ module.exports = {
     return result;
   },
 
-  /**
-   * Get a specific trigger by ID
-   * @param {string} triggerId - Trigger ID
-   * @returns {Object|undefined} Trigger definition
-   */
   getTrigger(triggerId) {
     return triggers.find((t) => t.id === triggerId);
   },
 
-  /**
-   * Check if weather service is properly configured
-   * @returns {boolean}
-   */
   isConfigured() {
     return isConfigured();
   },
 
-  /**
-   * Initialize the service
-   */
   async initialize() {
-    // Validate configuration
     const isValid = validateConfig();
     
     if (!isValid) {
@@ -98,8 +136,7 @@ module.exports = {
     }
     
     logger.info('Weather service initialized');
-    
-    // Optionally pre-warm cache with default location
+
     try {
       await weatherClient.fetchCurrentWeather();
       logger.info('Weather cache pre-warmed');
@@ -108,17 +145,11 @@ module.exports = {
     }
   },
 
-  /**
-   * Shutdown the service
-   */
   async shutdown() {
     weatherClient.clearCache();
     logger.info('Weather service shutdown');
   },
 
-  /**
-   * Get cache statistics
-   */
   getCacheStats() {
     return weatherClient.getCacheStats();
   },

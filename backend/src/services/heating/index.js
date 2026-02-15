@@ -1,29 +1,21 @@
-/**
- * Heating Service Definition
- * - Receives presence data from ESP32 via HTTP
- * - Controls heater via MQTT
- */
+// Sensor service – PIR, DHT, MQTT device control
 
 module.exports = {
-  id: 'heating',
-  name: 'Heating Service',
+  id: 'sensor',
+  name: 'Sensor Service',
   description:
-    'Controls heating based on presence detection. Receives data via HTTP, sends commands via MQTT.',
-
-  // Database enum mappings
-  serviceType: 'HEATING',
-  protocol: 'MQTT', // Primary protocol for outgoing commands
+    'IoT sensor triggers (PIR presence, temperature, humidity) and device control via MQTT.',
+  serviceType: 'SENSOR',
+  protocol: 'MQTT',
   connectionConfig: {
-    // MQTT config for sending commands to heater
     mqtt: {
       brokerUrl: process.env.MQTT_BROKER_URL || 'mqtt://localhost:1883',
       topics: {
-        command: 'heating/command', // Publish: on/off commands to heater
+        command: 'sensor/command',
       },
     },
-    // HTTP endpoint for receiving sensor data from ESP32
     http: {
-      endpoint: '/api/sensors/presence',
+      endpoint: '/api/sensors/data',
       method: 'POST',
     },
   },
@@ -31,55 +23,108 @@ module.exports = {
   triggers: [
     {
       id: 'presence_detected',
-      name: 'Presence detected',
-      description: 'Fires when ESP32 sends presence detection via HTTP',
+      name: 'Presence Detected',
+      description: 'Fires when PIR sensor detects movement in the room',
       triggerType: 'EVENT',
       configSchema: {
         type: 'object',
         properties: {
           zone: {
             type: 'string',
-            description: 'Zone/room identifier (optional filter)',
+            description: 'Room / zone name (optional filter)',
+            placeholder: 'Living Room',
           },
         },
         required: [],
       },
-      ingredients: ['timestamp', 'zone', 'device_id'],
+      provides: ['timestamp', 'zone', 'deviceId'],
     },
     {
       id: 'no_presence',
-      name: 'No presence for duration',
-      description: 'Fires when no presence detected for specified duration',
+      name: 'No Presence for Duration',
+      description: 'Fires when no movement is detected for a specified duration',
       triggerType: 'CONDITION',
       configSchema: {
         type: 'object',
         properties: {
           duration_minutes: {
             type: 'number',
-            description: 'Duration in minutes without presence',
-            default: 60,
+            description: 'Minutes without presence before triggering',
+            default: 30,
             minimum: 1,
             maximum: 1440,
+            placeholder: 30,
           },
         },
         required: ['duration_minutes'],
       },
-      ingredients: ['timestamp', 'duration', 'last_presence_at'],
+      provides: ['timestamp', 'duration', 'lastPresenceAt'],
+    },
+    {
+      id: 'sensor_temperature',
+      name: 'Room Temperature',
+      description: 'Fires when indoor temperature crosses a threshold (DHT sensor)',
+      triggerType: 'CONDITION',
+      configSchema: {
+        type: 'object',
+        properties: {
+          operator: {
+            type: 'string',
+            enum: ['gt', 'lt', 'eq', 'gte', 'lte'],
+            description: 'Comparison operator',
+          },
+          value: {
+            type: 'number',
+            minimum: -10,
+            maximum: 60,
+            description: 'Temperature threshold in °C',
+            placeholder: 25,
+          },
+        },
+        required: ['operator', 'value'],
+      },
+      provides: ['timestamp', 'sensorTemperature', 'zone', 'deviceId'],
+    },
+    {
+      id: 'sensor_humidity',
+      name: 'Room Humidity',
+      description: 'Fires when indoor humidity crosses a threshold (DHT sensor)',
+      triggerType: 'CONDITION',
+      configSchema: {
+        type: 'object',
+        properties: {
+          operator: {
+            type: 'string',
+            enum: ['gt', 'lt', 'eq', 'gte', 'lte'],
+            description: 'Comparison operator',
+          },
+          value: {
+            type: 'number',
+            minimum: 0,
+            maximum: 100,
+            description: 'Humidity threshold in %',
+            placeholder: 60,
+          },
+        },
+        required: ['operator', 'value'],
+      },
+      provides: ['timestamp', 'sensorHumidity', 'zone', 'deviceId'],
     },
   ],
 
   actions: [
     {
       id: 'turn_on',
-      name: 'Turn heating on',
-      description: 'Publishes MQTT command to turn heating on',
+      name: 'Turn Heating On',
+      description: 'Sends MQTT command to turn the heating on',
       actionType: 'COMMAND',
       configSchema: {
         type: 'object',
         properties: {
           zone: {
             type: 'string',
-            description: 'Zone/room to heat (optional)',
+            description: 'Target room / zone (optional)',
+            placeholder: 'Living Room',
           },
         },
         required: [],
@@ -87,15 +132,16 @@ module.exports = {
     },
     {
       id: 'turn_off',
-      name: 'Turn heating off',
-      description: 'Publishes MQTT command to turn heating off',
+      name: 'Turn Heating Off',
+      description: 'Sends MQTT command to turn the heating off',
       actionType: 'COMMAND',
       configSchema: {
         type: 'object',
         properties: {
           zone: {
             type: 'string',
-            description: 'Zone/room to stop heating (optional)',
+            description: 'Target room / zone (optional)',
+            placeholder: 'Living Room',
           },
         },
         required: [],
@@ -103,7 +149,6 @@ module.exports = {
     },
   ],
 
-  // Service lifecycle methods
   initialize: async () => {
     // TODO: Connect to MQTT broker for publishing commands
   },
