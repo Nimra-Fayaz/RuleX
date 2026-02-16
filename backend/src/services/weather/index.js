@@ -17,8 +17,10 @@ module.exports = {
   _resolveLocation(loc) {
     if (!loc) return undefined;
     if (typeof loc === 'string') return loc;
-    if (loc.lat !== undefined && loc.lng !== undefined) {
-      return loc.name || `${loc.lat},${loc.lng}`;
+    // Support both 'lng' and 'lon' for longitude (different APIs use different names)
+    const longitude = loc.lng ?? loc.lon;
+    if (loc.lat !== undefined && longitude !== undefined) {
+      return loc.name || `${loc.lat},${longitude}`;
     }
     return String(loc);
   },
