@@ -1,6 +1,7 @@
 const asyncHandler = require('../../utils/asyncHandler');
 const rulesService = require('../../services/rules.service');
 const ruleExecutor = require('../../core/ruleExecutor');
+const ruleLogRepository = require('../../repositories/ruleLog.repository');
 
 exports.getAll = asyncHandler(async (req, res) => {
   const result = await rulesService.listRules(req.query);
@@ -85,5 +86,76 @@ exports.getStats = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     data: stats,
+  });
+});
+
+/**
+ * Get all recent rule executions
+ * GET /api/rules/executions
+ */
+exports.getExecutions = asyncHandler(async (req, res) => {
+  const { limit = 100, status } = req.query;
+  const parsedLimit = Math.min(parseInt(limit, 10) || 100, 500);
+
+  const executions = await ruleLogRepository.findRecent(parsedLimit, status || null);
+
+  res.json({
+    success: true,
+    data: executions,
+    count: executions.length,
+  });
+});
+
+/**
+ * Get executions for a specific rule
+ * GET /api/rules/:id/executions
+ */
+exports.getRuleExecutions = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const { limit = 50 } = req.query;
+  const parsedLimit = Math.min(parseInt(limit, 10) || 50, 200);
+
+  const executions = await ruleLogRepository.findByRuleId(id, parsedLimit);
+
+  res.json({
+    success: true,
+    data: executions,
+    count: executions.length,
+  });
+});
+
+/**
+ * Get execution statistics for a rule
+ * GET /api/rules/:id/executions/stats
+ */
+exports.getRuleExecutionStats = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const { days = 7 } = req.query;
+
+  const startDate = new Date();
+  startDate.setDate(startDate.getDate() - parseInt(days, 10));
+
+  const stats = await ruleLogRepository.getStats(id, startDate);
+
+  res.json({
+    success: true,
+    data: stats,
+  });
+});
+
+/**
+ * Get recent failed executions
+ * GET /api/rules/executions/failures
+ */
+exports.getRecentFailures = asyncHandler(async (req, res) => {
+  const { limit = 20 } = req.query;
+  const parsedLimit = Math.min(parseInt(limit, 10) || 20, 100);
+
+  const failures = await ruleLogRepository.findRecentFailures(parsedLimit);
+
+  res.json({
+    success: true,
+    data: failures,
+    count: failures.length,
   });
 });

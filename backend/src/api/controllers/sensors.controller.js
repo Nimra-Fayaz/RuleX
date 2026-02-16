@@ -136,6 +136,16 @@ exports.handleTemperature = asyncHandler(async (req, res) => {
     'Temperature data received from sensor'
   );
 
+  // Update heating service temperature state
+  const heatingService = serviceRegistry.getService('heating');
+  if (heatingService && typeof heatingService.handleTemperatureData === 'function') {
+    heatingService.handleTemperatureData({
+      zone,
+      temperature,
+      device_id,
+    });
+  }
+
   // Store sensor data in database
   try {
     let sensorService = await prisma.service.findFirst({
@@ -185,6 +195,106 @@ exports.handleTemperature = asyncHandler(async (req, res) => {
       zone,
       temperature,
       unit,
+      timestamp,
+    },
+  });
+});
+
+/**
+ * Handle humidity reading from ESP32
+ * POST /api/sensors/humidity
+ * 
+ * Body: { device_id, humidity, zone }
+ */
+exports.handleHumidity = asyncHandler(async (req, res) => {
+  const { device_id, humidity, zone = 'default' } = req.body;
+
+  // Validate required fields
+  if (!device_id) {
+    return res.status(400).json({
+      success: false,
+      error: 'device_id is required',
+    });
+  }
+
+  if (humidity === undefined || typeof humidity !== 'number') {
+    return res.status(400).json({
+      success: false,
+      error: 'humidity is required (number)',
+    });
+  }
+
+  if (humidity < 0 || humidity > 100) {
+    return res.status(400).json({
+      success: false,
+      error: 'humidity must be between 0 and 100',
+    });
+  }
+
+  const timestamp = new Date().toISOString();
+
+  logger.info(
+    { device_id, humidity, zone },
+    'Humidity data received from sensor'
+  );
+
+  // Update heating service humidity state
+  const heatingService = serviceRegistry.getService('heating');
+  if (heatingService && typeof heatingService.handleHumidityData === 'function') {
+    heatingService.handleHumidityData({
+      zone,
+      humidity,
+      device_id,
+    });
+  }
+
+  // Store sensor data in database
+  try {
+    let sensorService = await prisma.service.findFirst({
+      where: { serviceName: 'Sensor Service' },
+    });
+
+    if (!sensorService) {
+      sensorService = await prisma.service.create({
+        data: {
+          serviceName: 'Sensor Service',
+          serviceType: 'SENSOR',
+          protocol: 'HTTP',
+          connectionConfig: {},
+        },
+      });
+    }
+
+    await prisma.sensorData.create({
+      data: {
+        serviceId: sensorService.id,
+        dataType: 'humidity',
+        value: humidity,
+        unit: '%',
+        rawPayload: {
+          device_id,
+          zone,
+          humidity,
+          timestamp,
+        },
+      },
+    });
+
+    logger.debug({ zone, device_id, humidity }, 'Humidity data stored');
+  } catch (error) {
+    logger.error(
+      { error: error.message, zone, device_id },
+      'Failed to store humidity data in database'
+    );
+  }
+
+  res.status(200).json({
+    success: true,
+    message: 'Humidity data received',
+    data: {
+      device_id,
+      zone,
+      humidity,
       timestamp,
     },
   });

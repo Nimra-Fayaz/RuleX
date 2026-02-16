@@ -1,8 +1,8 @@
 /**
- * Heating Service Definition
- * - Receives presence data from ESP32 via HTTP
+ * Sensor Service Definition
+ * - Receives sensor data from ESP32 via HTTP (presence, temperature, humidity)
  * - Controls heater via MQTT
- * - Tracks heating state and presence history
+ * - Tracks heating state, presence, temperature, and humidity history
  */
 
 const logger = require('../../utils/logger');
@@ -16,6 +16,12 @@ const heatingState = new Map();
 
 /** @type {Map<string, Object>} Zone -> last presence data */
 const presenceState = new Map();
+
+/** @type {Map<string, Object>} Zone -> temperature data */
+const temperatureState = new Map();
+
+/** @type {Map<string, Object>} Zone -> humidity data */
+const humidityState = new Map();
 
 /** @type {boolean} */
 let initialized = false;
@@ -74,6 +80,72 @@ function updatePresenceState(zone, present, deviceId) {
 }
 
 /**
+ * Update temperature state for a zone
+ * @param {string} zone - Zone identifier
+ * @param {number} temperature - Temperature in Celsius
+ * @param {string} deviceId - Device that reported temperature
+ */
+function updateTemperatureState(zone, temperature, deviceId) {
+  const now = new Date().toISOString();
+  
+  if (!temperatureState.has(zone)) {
+    temperatureState.set(zone, {
+      temperature: null,
+      lastReadingAt: null,
+      deviceId: null,
+      history: [],
+    });
+  }
+
+  const state = temperatureState.get(zone);
+  state.temperature = temperature;
+  state.lastReadingAt = now;
+  state.deviceId = deviceId;
+  
+  // Keep last 10 readings for history
+  state.history.unshift({ temperature, timestamp: now });
+  if (state.history.length > 10) state.history.pop();
+
+  logger.debug(
+    { zone, temperature, deviceId },
+    'Temperature state updated'
+  );
+}
+
+/**
+ * Update humidity state for a zone
+ * @param {string} zone - Zone identifier
+ * @param {number} humidity - Humidity percentage
+ * @param {string} deviceId - Device that reported humidity
+ */
+function updateHumidityState(zone, humidity, deviceId) {
+  const now = new Date().toISOString();
+  
+  if (!humidityState.has(zone)) {
+    humidityState.set(zone, {
+      humidity: null,
+      lastReadingAt: null,
+      deviceId: null,
+      history: [],
+    });
+  }
+
+  const state = humidityState.get(zone);
+  state.humidity = humidity;
+  state.lastReadingAt = now;
+  state.deviceId = deviceId;
+  
+  // Keep last 10 readings for history
+  state.history.unshift({ humidity, timestamp: now });
+  if (state.history.length > 10) state.history.pop();
+
+  logger.debug(
+    { zone, humidity, deviceId },
+    'Humidity state updated'
+  );
+}
+
+/**
  * Handle incoming MQTT messages for heating
  * @param {Object} message - Parsed MQTT message
  * @param {string} topic - Message topic
@@ -103,8 +175,8 @@ function handleHeatingMessage(message, topic) {
 
 const heatingService = {
   id: 'heating',
-  name: 'Heating Service',
-  description: 'Controls heating based on presence detection. Receives data via HTTP, sends commands via MQTT.',
+  name: 'Sensor Service',
+  description: 'Handles sensor data (presence, temperature, humidity) and controls heating. Receives data via HTTP, sends commands via MQTT.',
 
   // Database enum mappings
   serviceType: 'HEATING',
@@ -170,6 +242,68 @@ const heatingService = {
       },
       ingredients: ['timestamp', 'zone', 'duration', 'last_presence_at'],
     },
+    {
+      id: 'room_temperature',
+      name: 'Room Temperature',
+      description: 'Fires when room temperature meets a specified condition',
+      triggerType: 'CONDITION',
+      configSchema: {
+        type: 'object',
+        properties: {
+          zone: {
+            type: 'string',
+            description: 'Room / zone name',
+            placeholder: 'Living Room',
+          },
+          operator: {
+            type: 'string',
+            description: 'Comparison operator',
+            enum: ['gt', 'lt', 'eq', 'gte', 'lte'],
+            default: 'lt',
+          },
+          threshold: {
+            type: 'number',
+            description: 'Temperature threshold in Celsius',
+            minimum: -20,
+            maximum: 50,
+            default: 20,
+          },
+        },
+        required: ['operator', 'threshold'],
+      },
+      ingredients: ['timestamp', 'zone', 'temperature', 'device_id', 'threshold', 'operator'],
+    },
+    {
+      id: 'room_humidity',
+      name: 'Room Humidity',
+      description: 'Fires when room humidity meets a specified condition',
+      triggerType: 'CONDITION',
+      configSchema: {
+        type: 'object',
+        properties: {
+          zone: {
+            type: 'string',
+            description: 'Room / zone name',
+            placeholder: 'Living Room',
+          },
+          operator: {
+            type: 'string',
+            description: 'Comparison operator',
+            enum: ['gt', 'lt', 'eq', 'gte', 'lte'],
+            default: 'gt',
+          },
+          threshold: {
+            type: 'number',
+            description: 'Humidity threshold in percentage',
+            minimum: 0,
+            maximum: 100,
+            default: 60,
+          },
+        },
+        required: ['operator', 'threshold'],
+      },
+      ingredients: ['timestamp', 'zone', 'humidity', 'device_id', 'threshold', 'operator'],
+    },
   ],
 
   // --- Actions ---
@@ -178,7 +312,7 @@ const heatingService = {
     {
       id: 'turn_on',
       name: 'Turn Heating On',
-      description: 'Sends MQTT command to turn the heating on',
+      description: 'Sends MQTT command to turn the heating on for the specified zone',
       actionType: 'COMMAND',
       configSchema: {
         type: 'object',
@@ -187,12 +321,7 @@ const heatingService = {
             type: 'string',
             description: 'Zone/room to heat',
             default: 'default',
-          },
-          targetTemperature: {
-            type: 'number',
-            description: 'Target temperature in Celsius',
-            minimum: 15,
-            maximum: 30,
+            placeholder: 'Living Room',
           },
         },
         required: [],
@@ -201,7 +330,7 @@ const heatingService = {
     {
       id: 'turn_off',
       name: 'Turn Heating Off',
-      description: 'Sends MQTT command to turn the heating off',
+      description: 'Sends MQTT command to turn the heating off for the specified zone',
       actionType: 'COMMAND',
       configSchema: {
         type: 'object',
@@ -210,32 +339,10 @@ const heatingService = {
             type: 'string',
             description: 'Zone/room to stop heating',
             default: 'default',
+            placeholder: 'Living Room',
           },
         },
         required: [],
-      },
-    },
-    {
-      id: 'set_temperature',
-      name: 'Set target temperature',
-      description: 'Sets the target temperature for a zone',
-      actionType: 'COMMAND',
-      configSchema: {
-        type: 'object',
-        properties: {
-          zone: {
-            type: 'string',
-            description: 'Zone/room to set temperature',
-            default: 'default',
-          },
-          temperature: {
-            type: 'number',
-            description: 'Target temperature in Celsius',
-            minimum: 15,
-            maximum: 30,
-          },
-        },
-        required: ['temperature'],
       },
     },
   ],
@@ -260,13 +367,10 @@ const heatingService = {
     try {
       switch (actionId) {
         case 'turn_on':
-          return await this.turnOn(zone, config.targetTemperature);
+          return await this.turnOn(zone);
 
         case 'turn_off':
           return await this.turnOff(zone);
-
-        case 'set_temperature':
-          return await this.setTemperature(zone, config.temperature);
 
         default:
           throw new Error(`Unknown heating action: ${actionId}`);
@@ -286,10 +390,9 @@ const heatingService = {
   /**
    * Turn heating on for a zone
    * @param {string} zone - Zone identifier
-   * @param {number} [targetTemperature] - Optional target temperature
    * @returns {Promise<Object>}
    */
-  async turnOn(zone, targetTemperature = null) {
+  async turnOn(zone) {
     if (!mqttClient.isConnected) {
       throw new Error('MQTT client not connected');
     }
@@ -300,10 +403,6 @@ const heatingService = {
       timestamp: new Date().toISOString(),
     };
 
-    if (targetTemperature !== null) {
-      command.targetTemperature = targetTemperature;
-    }
-
     const topic = resolveTopic(mqttConfig.topics.heating.command, { zone });
     await mqttClient.publish(topic, command);
 
@@ -312,19 +411,14 @@ const heatingService = {
     state.isOn = true;
     state.lastCommandAt = command.timestamp;
     state.lastCommand = 'turn_on';
-    if (targetTemperature) state.targetTemperature = targetTemperature;
 
-    logger.info(
-      { zone, targetTemperature },
-      'Heating turned ON'
-    );
+    logger.info({ zone }, 'Heating turned ON');
 
     return {
       success: true,
       message: `Heating turned on for zone: ${zone}`,
       zone,
       isOn: true,
-      targetTemperature,
     };
   },
 
@@ -363,46 +457,6 @@ const heatingService = {
     };
   },
 
-  /**
-   * Set target temperature for a zone
-   * @param {string} zone - Zone identifier
-   * @param {number} temperature - Target temperature
-   * @returns {Promise<Object>}
-   */
-  async setTemperature(zone, temperature) {
-    if (!mqttClient.isConnected) {
-      throw new Error('MQTT client not connected');
-    }
-
-    const command = {
-      action: 'set_temperature',
-      zone,
-      targetTemperature: temperature,
-      timestamp: new Date().toISOString(),
-    };
-
-    const topic = resolveTopic(mqttConfig.topics.heating.command, { zone });
-    await mqttClient.publish(topic, command);
-
-    // Update local state
-    const state = getZoneState(zone);
-    state.targetTemperature = temperature;
-    state.lastCommandAt = command.timestamp;
-    state.lastCommand = 'set_temperature';
-
-    logger.info(
-      { zone, temperature },
-      'Target temperature set'
-    );
-
-    return {
-      success: true,
-      message: `Temperature set to ${temperature}C for zone: ${zone}`,
-      zone,
-      targetTemperature: temperature,
-    };
-  },
-
   // --- Trigger Data ---
 
   /**
@@ -413,20 +467,22 @@ const heatingService = {
    */
   getTriggerData(trigger, config) {
     const zone = config.zone || 'default';
-    const state = presenceState.get(zone) || {};
+    const presState = presenceState.get(zone) || {};
+    const tempState = temperatureState.get(zone) || {};
+    const humState = humidityState.get(zone) || {};
 
     switch (trigger.id) {
       case 'presence_detected':
         return {
           timestamp: new Date().toISOString(),
           zone,
-          present: state.present || false,
-          device_id: state.deviceId || null,
+          present: presState.present || false,
+          device_id: presState.deviceId || null,
         };
 
       case 'no_presence':
-        const lastPresence = state.lastPresenceAt 
-          ? new Date(state.lastPresenceAt) 
+        const lastPresence = presState.lastPresenceAt 
+          ? new Date(presState.lastPresenceAt) 
           : null;
         const duration = lastPresence 
           ? Math.floor((Date.now() - lastPresence.getTime()) / 60000) 
@@ -436,7 +492,27 @@ const heatingService = {
           timestamp: new Date().toISOString(),
           zone,
           duration,
-          last_presence_at: state.lastPresenceAt,
+          last_presence_at: presState.lastPresenceAt,
+        };
+
+      case 'room_temperature':
+        return {
+          timestamp: new Date().toISOString(),
+          zone,
+          temperature: tempState.temperature,
+          device_id: tempState.deviceId || null,
+          threshold: config.threshold,
+          operator: config.operator,
+        };
+
+      case 'room_humidity':
+        return {
+          timestamp: new Date().toISOString(),
+          zone,
+          humidity: humState.humidity,
+          device_id: humState.deviceId || null,
+          threshold: config.threshold,
+          operator: config.operator,
         };
 
       default:
@@ -462,6 +538,86 @@ const heatingService = {
       success: true,
       zone,
       present,
+      timestamp: new Date().toISOString(),
+    };
+  },
+
+  /**
+   * Handle temperature data from HTTP endpoint
+   * Called by sensors controller
+   * @param {Object} data - Temperature data from sensor
+   */
+  handleTemperatureData(data) {
+    const { zone = 'default', temperature, device_id } = data;
+    updateTemperatureState(zone, temperature, device_id);
+
+    logger.info(
+      { zone, temperature, device_id },
+      'Temperature data received'
+    );
+
+    return {
+      success: true,
+      zone,
+      temperature,
+      timestamp: new Date().toISOString(),
+    };
+  },
+
+  /**
+   * Handle humidity data from HTTP endpoint
+   * Called by sensors controller
+   * @param {Object} data - Humidity data from sensor
+   */
+  handleHumidityData(data) {
+    const { zone = 'default', humidity, device_id } = data;
+    updateHumidityState(zone, humidity, device_id);
+
+    logger.info(
+      { zone, humidity, device_id },
+      'Humidity data received'
+    );
+
+    return {
+      success: true,
+      zone,
+      humidity,
+      timestamp: new Date().toISOString(),
+    };
+  },
+
+  /**
+   * Handle all sensor data at once (presence, temperature, humidity)
+   * @param {Object} data - Combined sensor data
+   */
+  handleSensorData(data) {
+    const { zone = 'default', device_id } = data;
+    const results = {};
+
+    if (data.present !== undefined) {
+      updatePresenceState(zone, data.present, device_id);
+      results.presence = data.present;
+    }
+
+    if (data.temperature !== undefined) {
+      updateTemperatureState(zone, data.temperature, device_id);
+      results.temperature = data.temperature;
+    }
+
+    if (data.humidity !== undefined) {
+      updateHumidityState(zone, data.humidity, device_id);
+      results.humidity = data.humidity;
+    }
+
+    logger.info(
+      { zone, device_id, ...results },
+      'Sensor data received'
+    );
+
+    return {
+      success: true,
+      zone,
+      ...results,
       timestamp: new Date().toISOString(),
     };
   },
@@ -499,6 +655,37 @@ const heatingService = {
   },
 
   /**
+   * Get temperature state for a zone
+   * @param {string} zone - Zone identifier
+   * @returns {Object|null}
+   */
+  getTemperatureState(zone) {
+    return temperatureState.get(zone) || null;
+  },
+
+  /**
+   * Get humidity state for a zone
+   * @param {string} zone - Zone identifier
+   * @returns {Object|null}
+   */
+  getHumidityState(zone) {
+    return humidityState.get(zone) || null;
+  },
+
+  /**
+   * Get all sensor states for a zone
+   * @param {string} zone - Zone identifier
+   * @returns {Object}
+   */
+  getSensorState(zone) {
+    return {
+      presence: presenceState.get(zone) || null,
+      temperature: temperatureState.get(zone) || null,
+      humidity: humidityState.get(zone) || null,
+    };
+  },
+
+  /**
    * Get service status
    * @returns {Object}
    */
@@ -509,21 +696,23 @@ const heatingService = {
       zonesCount: heatingState.size,
       zones: this.getAllZonesState(),
       presenceZones: Object.fromEntries(presenceState),
+      temperatureZones: Object.fromEntries(temperatureState),
+      humidityZones: Object.fromEntries(humidityState),
     };
   },
 
   // --- Lifecycle Methods ---
 
   /**
-   * Initialize the heating service
+   * Initialize the sensor service
    */
   async initialize() {
     if (initialized) {
-      logger.warn('Heating service already initialized');
+      logger.warn('Sensor service already initialized');
       return;
     }
 
-    logger.info('Initializing Heating Service...');
+    logger.info('Initializing Sensor Service...');
 
     try {
       // Subscribe to heating status updates if MQTT is connected
@@ -535,11 +724,11 @@ const heatingService = {
       }
 
       initialized = true;
-      logger.info('Heating Service initialized successfully');
+      logger.info('Sensor Service initialized successfully');
     } catch (error) {
       logger.error(
         { error: error.message },
-        'Failed to initialize Heating Service'
+        'Failed to initialize Sensor Service'
       );
       // Don't throw - service can work without MQTT initially
       // and retry connection later
@@ -547,10 +736,10 @@ const heatingService = {
   },
 
   /**
-   * Shutdown the heating service
+   * Shutdown the sensor service
    */
   async shutdown() {
-    logger.info('Shutting down Heating Service...');
+    logger.info('Shutting down Sensor Service...');
 
     try {
       // Unsubscribe from topics
@@ -561,13 +750,15 @@ const heatingService = {
       // Clear state
       heatingState.clear();
       presenceState.clear();
+      temperatureState.clear();
+      humidityState.clear();
       initialized = false;
 
-      logger.info('Heating Service shutdown complete');
+      logger.info('Sensor Service shutdown complete');
     } catch (error) {
       logger.error(
         { error: error.message },
-        'Error during Heating Service shutdown'
+        'Error during Sensor Service shutdown'
       );
     }
   },

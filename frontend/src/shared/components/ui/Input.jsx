@@ -81,7 +81,7 @@ export const Textarea = forwardRef(function Textarea({ label, error, id, classNa
   );
 });
 
-export function Select({ label, error, id, value, onChange, children, className = '', ...props }) {
+export function Select({ label, error, hint, id, value, onChange, children, className = '', ...props }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
 
@@ -195,6 +195,7 @@ export function Select({ label, error, id, value, onChange, children, className 
         </div>
       )}
 
+      {hint && !error && <p className="text-xs text-slate-500">{hint}</p>}
       {error && <p className="text-xs text-red-400">{error}</p>}
     </div>
   );

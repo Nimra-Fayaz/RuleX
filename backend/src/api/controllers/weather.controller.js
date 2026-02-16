@@ -7,6 +7,7 @@ const asyncHandler = require('../../utils/asyncHandler');
 const serviceRegistry = require('../../core/serviceRegistry');
 const { NotFoundError, BadRequestError } = require('../../utils/errors');
 const logger = require('../../utils/logger');
+const { weatherConditionPoller } = require('../../services/weather/weatherConditionPoller');
 
 /**
  * Get current weather data
@@ -174,5 +175,34 @@ exports.getCacheStats = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     data: weatherService.getCacheStats(),
+  });
+});
+
+/**
+ * Get weather condition poller status
+ * GET /api/weather/polling/status
+ */
+exports.getPollingStatus = asyncHandler(async (req, res) => {
+  const status = weatherConditionPoller.getStatus();
+
+  res.json({
+    success: true,
+    data: status,
+  });
+});
+
+/**
+ * Manually trigger a weather condition poll
+ * POST /api/weather/polling/trigger
+ */
+exports.triggerPoll = asyncHandler(async (req, res) => {
+  logger.info('Manual weather condition poll triggered via API');
+
+  const status = await weatherConditionPoller.triggerPoll();
+
+  res.json({
+    success: true,
+    message: 'Weather condition poll triggered',
+    data: status,
   });
 });

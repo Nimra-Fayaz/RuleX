@@ -39,6 +39,7 @@ const navSections = [
       {
         to: ROUTES.RULES,
         label: 'Rules',
+        end: true,
         icon: (
           <svg
             className="h-5 w-5"
@@ -67,6 +68,25 @@ const navSections = [
             strokeWidth={1.5}
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+        ),
+      },
+      {
+        to: ROUTES.HISTORY,
+        label: 'History',
+        icon: (
+          <svg
+            className="h-5 w-5"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={1.5}
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"
+            />
           </svg>
         ),
       },
@@ -221,20 +241,6 @@ export default function Sidebar() {
             ))}
           </div>
         </nav>
-
-        {/* Footer */}
-        <div className="border-t border-white/[0.06] p-3">
-          {sidebarOpen ? (
-            <div className="rounded-xl bg-emerald-500/[0.06] border border-emerald-500/[0.1] px-4 py-3">
-              <p className="text-xs font-medium text-emerald-400">RuleX v1.0</p>
-              <p className="text-[11px] text-slate-500">IoT Automation Engine</p>
-            </div>
-          ) : (
-            <div className="flex justify-center">
-              <div className="h-2 w-2 rounded-full bg-emerald-500" title="RuleX v1.0" />
-            </div>
-          )}
-        </div>
       </aside>
     </>
   );

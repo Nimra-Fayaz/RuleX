@@ -22,13 +22,25 @@ export default function StepActions() {
       return;
     }
 
-    if (action.configSchema) {
-      const errors = validateConfig(action.configSchema, action.actionConfig, HIDDEN_CONFIG_FIELDS);
-      if (Object.keys(errors).length > 0) {
-        setConfigErrors(errors);
-        toast.error('Please fill in the required configuration fields');
-        return;
+    const errors = {};
+
+    // Validate channel selection for Slack/Discord actions
+    if (CHANNEL_ACTION_IDS[action.registryId]) {
+      if (!action.actionConfig?.channelId) {
+        errors.channelId = 'Please select a channel';
       }
+    }
+
+    // Validate other config fields
+    if (action.configSchema) {
+      const schemaErrors = validateConfig(action.configSchema, action.actionConfig, HIDDEN_CONFIG_FIELDS);
+      Object.assign(errors, schemaErrors);
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setConfigErrors(errors);
+      toast.error('Please fill in all required fields');
+      return;
     }
 
     setConfigErrors({});

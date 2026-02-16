@@ -44,9 +44,10 @@ export default function StepTriggers() {
       return;
     }
 
-    if (showLocationPicker && trigger.configSchema?.required?.includes('location') && !trigger.triggerConfig?.location?.lat) {
+    // Location is ALWAYS required for triggers that show the location picker
+    if (showLocationPicker && !trigger.triggerConfig?.location?.lat) {
       setLocationError('Please select a location');
-      toast.error('Please select a location');
+      toast.error('Please select a location to continue');
       return;
     }
 

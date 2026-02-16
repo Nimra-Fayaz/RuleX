@@ -48,4 +48,16 @@ router.get('/geocode', weatherController.geocode);
  */
 router.get('/cache/stats', weatherController.getCacheStats);
 
+/**
+ * @route GET /api/weather/polling/status
+ * @description Get weather condition poller status
+ */
+router.get('/polling/status', weatherController.getPollingStatus);
+
+/**
+ * @route POST /api/weather/polling/trigger
+ * @description Manually trigger a weather condition poll
+ */
+router.post('/polling/trigger', weatherController.triggerPoll);
+
 module.exports = router;

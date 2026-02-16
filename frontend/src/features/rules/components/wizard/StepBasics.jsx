@@ -44,10 +44,11 @@ export default function StepBasics() {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
       <Input
-        label="Rule Name"
+        label="Rule Name *"
         placeholder="e.g. Daily weather report at 8am"
         maxLength={150}
         error={errors.ruleName?.message}
+        hint="Required - minimum 3 characters"
         {...register('ruleName')}
       />
 
@@ -57,17 +58,18 @@ export default function StepBasics() {
         rows={3}
         maxLength={1000}
         error={errors.description?.message}
+        hint="Optional"
         {...register('description')}
       />
 
       <Input
-        label="Priority (0–5)"
+        label="Priority (0-5)"
         type="number"
         min={0}
         max={5}
         step={1}
         placeholder="0"
-        hint="Higher values run first"
+        hint="Optional - Higher values run first (default: 0)"
         error={errors.priority?.message}
         {...register('priority')}
       />

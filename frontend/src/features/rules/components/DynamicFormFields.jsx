@@ -41,12 +41,14 @@ export default function DynamicFormFields({ schema, values = {}, onChange, hideF
           return (
             <Select
               key={key}
-              label={label}
+              label={<>{label}{isRequired && <span className="text-red-500 ml-1">*</span>}</>}
               value={currentValue}
               onChange={(e) => handleFieldChange(key, e.target.value)}
               error={fieldError}
+              hint={isRequired ? 'Required' : 'Optional'}
+              required={isRequired}
             >
-              <option value="">Select...</option>
+              <option value="">-- Select an option --</option>
               {prop.enum.map((opt) => (
                 <option key={opt} value={opt}>
                   {formatEnumLabel(opt)}
@@ -60,14 +62,16 @@ export default function DynamicFormFields({ schema, values = {}, onChange, hideF
           return (
             <Select
               key={key}
-              label={label}
+              label={<>{label}{isRequired && <span className="text-red-500 ml-1">*</span>}</>}
               value={currentValue === '' ? '' : String(currentValue)}
               onChange={(e) =>
                 handleFieldChange(key, e.target.value === '' ? '' : e.target.value === 'true')
               }
               error={fieldError}
+              hint={isRequired ? 'Required' : 'Optional'}
+              required={isRequired}
             >
-              <option value="">Select...</option>
+              <option value="">-- Select --</option>
               <option value="true">Yes</option>
               <option value="false">No</option>
             </Select>
@@ -79,14 +83,15 @@ export default function DynamicFormFields({ schema, values = {}, onChange, hideF
             <Input
               key={key}
               type="number"
-              label={label}
+              label={<>{label}{isRequired && <span className="text-red-500 ml-1">*</span>}</>}
               value={currentValue}
               min={prop.minimum}
               max={prop.maximum}
               step={prop.type === 'integer' ? 1 : 'any'}
-              placeholder={prop.default !== undefined ? `Default: ${prop.default}` : ''}
+              placeholder={prop.default !== undefined ? `Default: ${prop.default}` : 'Enter a value'}
               error={fieldError}
-              hint={isRequired ? '' : 'Optional'}
+              hint={isRequired ? 'Required' : 'Optional'}
+              required={isRequired}
               onChange={(e) => {
                 const val = e.target.value;
                 handleFieldChange(key, val === '' ? '' : Number(val));
@@ -106,12 +111,13 @@ export default function DynamicFormFields({ schema, values = {}, onChange, hideF
           <Input
             key={key}
             type={inputType}
-            label={label}
+            label={<>{label}{isRequired && <span className="text-red-500 ml-1">*</span>}</>}
             value={currentValue}
-            placeholder={prop.placeholder || ''}
+            placeholder={prop.placeholder || 'Enter a value'}
             maxLength={maxLen}
             error={fieldError}
-            hint={isRequired ? '' : 'Optional'}
+            hint={isRequired ? 'Required' : 'Optional'}
+            required={isRequired}
             onChange={(e) => handleFieldChange(key, e.target.value)}
           />
         );

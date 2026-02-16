@@ -1,5 +1,6 @@
 require('dotenv').config();
 
+const http = require('http');
 const path = require('path');
 const app = require('./app');
 const logger = require('./utils/logger');
@@ -14,10 +15,13 @@ const { closeQueue } = require('./queues/ruleQueue');
 const { closeConnection } = require('./queues/connection');
 const mqttClient = require('./mqtt/mqttClient');
 const { isConfigured: isMqttConfigured } = require('./config/mqtt.config');
+const { initializeWebSocket } = require('./websocket');
+const { weatherConditionPoller } = require('./services/weather/weatherConditionPoller');
 
 const PORT = config.port || 3000;
 const ENABLE_SCHEDULER = process.env.ENABLE_SCHEDULER !== 'false';
 const ENABLE_MQTT = process.env.ENABLE_MQTT !== 'false';
+const ENABLE_WEATHER_POLLING = process.env.WEATHER_POLLING_ENABLED !== 'false';
 
 // Initialize MQTT broker connection
 async function initializeMqtt() {
@@ -78,6 +82,31 @@ async function initializeScheduler() {
   }
 }
 
+async function initializeWeatherPolling() {
+  if (!ENABLE_WEATHER_POLLING) {
+    logger.info('Weather condition polling disabled via WEATHER_POLLING_ENABLED=false');
+    return false;
+  }
+
+  try {
+    const started = await weatherConditionPoller.start();
+    if (started) {
+      const status = weatherConditionPoller.getStatus();
+      logger.info(
+        { intervalMinutes: status.intervalMinutes },
+        'Weather condition polling started'
+      );
+    }
+    return started;
+  } catch (error) {
+    logger.error(
+      { error: error.message },
+      'Failed to start weather condition polling'
+    );
+    return false;
+  }
+}
+
 async function startServer() {
   try {
     await connectDatabase();
@@ -91,10 +120,26 @@ async function startServer() {
     await initializeScheduler();
     await ruleEngine.initialize();
 
-    const server = app.listen(PORT, () => {
+    // Start weather condition polling (after rule engine is ready)
+    const weatherPollingStarted = await initializeWeatherPolling();
+
+    // Create HTTP server for both Express and Socket.IO
+    const server = http.createServer(app);
+
+    // Initialize WebSocket server
+    initializeWebSocket(server);
+
+    server.listen(PORT, () => {
       logger.info(`Server running on port ${PORT}`);
       logger.info(`Environment: ${config.nodeEnv}`);
       logger.info(`MQTT: ${mqttConnected ? 'connected' : 'not connected'}`);
+      logger.info('WebSocket server initialized');
+      if (weatherPollingStarted) {
+        const pollerStatus = weatherConditionPoller.getStatus();
+        logger.info(
+          `Weather condition polling: every ${pollerStatus.intervalMinutes} minutes`
+        );
+      }
       if (ENABLE_SCHEDULER) {
         logger.info('Bull Board available at /admin/queues');
       }
@@ -111,6 +156,9 @@ const shutdown = async (signal) => {
   logger.info(`${signal} received. Shutting down gracefully...`);
 
   try {
+    // Stop weather condition polling
+    weatherConditionPoller.stop();
+
     await ruleEngine.shutdown();
     await stopWorker();
     await closeQueue();

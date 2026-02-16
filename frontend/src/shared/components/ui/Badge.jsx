@@ -4,11 +4,13 @@
  */
 
 const variants = {
-  success: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/20',
-  danger: 'bg-red-500/15 text-red-400 border-red-500/20',
-  warning: 'bg-amber-500/15 text-amber-400 border-amber-500/20',
-  info: 'bg-sky-500/15 text-sky-400 border-sky-500/20',
-  neutral: 'bg-slate-500/15 text-slate-400 border-slate-500/20',
+  success: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
+  danger: 'bg-red-500/20 text-red-400 border-red-500/30',
+  error: 'bg-red-500/20 text-red-400 border-red-500/30',
+  warning: 'bg-amber-500/20 text-amber-400 border-amber-500/30',
+  info: 'bg-sky-500/20 text-sky-400 border-sky-500/30',
+  neutral: 'bg-slate-500/20 text-slate-400 border-slate-500/30',
+  secondary: 'bg-slate-600/30 text-slate-300 border-slate-500/30',
 };
 
 export default function Badge({ children, variant = 'neutral', className = '' }) {

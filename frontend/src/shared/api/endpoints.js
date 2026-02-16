@@ -7,6 +7,10 @@ export const ENDPOINTS = {
     base: '/rules',
     byId: (id) => `/rules/${id}`,
     toggle: (id) => `/rules/${id}/toggle`,
+    executions: '/rules/executions',
+    executionFailures: '/rules/executions/failures',
+    ruleExecutions: (id) => `/rules/${id}/executions`,
+    ruleExecutionStats: (id) => `/rules/${id}/executions/stats`,
   },
   services: {
     base: '/services',

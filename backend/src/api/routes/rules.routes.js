@@ -14,8 +14,20 @@ router.get('/', rulesController.getAll);
 // GET /api/rules/stats - Get rule statistics
 router.get('/stats', rulesController.getStats);
 
+// GET /api/rules/executions - Get all recent executions
+router.get('/executions', rulesController.getExecutions);
+
+// GET /api/rules/executions/failures - Get recent failed executions
+router.get('/executions/failures', rulesController.getRecentFailures);
+
 // GET /api/rules/:id - Get single rule
 router.get('/:id', rulesController.getById);
+
+// GET /api/rules/:id/executions - Get executions for a specific rule
+router.get('/:id/executions', rulesController.getRuleExecutions);
+
+// GET /api/rules/:id/executions/stats - Get execution stats for a rule
+router.get('/:id/executions/stats', rulesController.getRuleExecutionStats);
 
 // POST /api/rules - Create new rule
 router.post('/', validate(createRuleSchema), rulesController.create);

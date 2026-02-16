@@ -13,6 +13,9 @@ router.post('/presence', sensorsController.handlePresence);
 // POST /api/sensors/temperature - Receive temperature reading from ESP32
 router.post('/temperature', sensorsController.handleTemperature);
 
+// POST /api/sensors/humidity - Receive humidity reading from ESP32
+router.post('/humidity', sensorsController.handleHumidity);
+
 // POST /api/sensors/data - Generic sensor data endpoint
 router.post('/data', sensorsController.handleSensorData);
 

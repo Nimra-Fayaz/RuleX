@@ -28,6 +28,7 @@ export default function LocationPicker({ location, onChange, error }) {
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [showResults, setShowResults] = useState(false);
+  const [geolocating, setGeolocating] = useState(false);
   const containerRef = useRef(null);
   const abortRef = useRef(null);
 
@@ -99,6 +100,7 @@ export default function LocationPicker({ location, onChange, error }) {
   const handleUseMyLocation = () => {
     if (!navigator.geolocation) return;
 
+    setGeolocating(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const { latitude, longitude } = pos.coords;
@@ -120,9 +122,14 @@ export default function LocationPicker({ location, onChange, error }) {
         } catch {
           setQuery('My Location');
           onChange({ lat: latitude, lon: longitude, name: 'My Location' });
+        } finally {
+          setGeolocating(false);
         }
       },
-      () => {},
+      () => {
+        setGeolocating(false);
+      },
+      { timeout: 10000 }
     );
   };
 
@@ -140,30 +147,45 @@ export default function LocationPicker({ location, onChange, error }) {
   return (
     <div className="space-y-3">
       <div ref={containerRef} className="relative z-[1000]">
+        <label className="block text-sm font-medium text-slate-300 mb-1.5">
+          Location <span className="text-red-500">*</span>
+        </label>
         <div className="flex gap-2">
           <div className="flex-1">
-            <Input
-              label="Location"
+            <input
+              type="text"
               placeholder="Search for a city..."
               value={query}
               onChange={handleInputChange}
               onFocus={() => results.length > 0 && setShowResults(true)}
-              error={error}
+              className={`w-full rounded-xl border ${error ? 'border-red-500/50' : 'border-white/[0.08]'} bg-white/[0.04] px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 transition-all duration-200 hover:border-white/[0.12] focus:border-emerald-500/60 focus:bg-white/[0.06] focus:outline-none focus:ring-2 focus:ring-emerald-500/20`}
             />
           </div>
 
           <button
             type="button"
             onClick={handleUseMyLocation}
-            className="mt-[26px] flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-emerald-400"
+            disabled={geolocating}
+            className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed"
             title="Use my current location"
           >
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
-            </svg>
+            {geolocating ? (
+              <svg className="h-4 w-4 animate-spin text-emerald-400" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+              </svg>
+            ) : (
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+              </svg>
+            )}
           </button>
         </div>
+
+        {!hasLocation && !geolocating && !searching && (
+          <p className="mt-1 text-xs text-slate-500">Required - Search or use your current location</p>
+        )}
 
         {showResults && results.length > 0 && (
           <div className="absolute left-0 right-0 z-50 mt-1 max-h-48 overflow-y-auto rounded-xl border border-white/[0.08] bg-[#161b22] py-1 shadow-xl shadow-black/40">
@@ -185,7 +207,30 @@ export default function LocationPicker({ location, onChange, error }) {
         )}
 
         {searching && (
-          <p className="mt-1 text-xs text-slate-500">Searching...</p>
+          <div className="mt-2 flex items-center gap-2">
+            <svg className="h-4 w-4 animate-spin text-slate-400" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+            </svg>
+            <span className="text-xs text-slate-500">Searching locations...</span>
+          </div>
+        )}
+
+        {geolocating && (
+          <div className="mt-2 flex items-center gap-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-3 py-2.5">
+            <svg className="h-5 w-5 animate-spin text-emerald-400" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+            </svg>
+            <div>
+              <span className="text-sm font-medium text-emerald-400">Fetching your location...</span>
+              <p className="text-xs text-emerald-400/70">Please allow location access in your browser</p>
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <p className="mt-1 text-xs text-red-400">{error}</p>
         )}
       </div>
 

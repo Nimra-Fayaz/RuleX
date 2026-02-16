@@ -9,4 +9,5 @@ export const ROUTES = {
   RULES: '/rules',
   CREATE_RULE: '/rules/create',
   EDIT_RULE: (id) => `/rules/${id}/edit`,
+  HISTORY: '/history',
 };

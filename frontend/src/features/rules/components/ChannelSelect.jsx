@@ -67,13 +67,14 @@ export default function ChannelSelect({ platform, value, onChange, error }) {
 
   return (
     <Select
-      label={label}
+      label={<>{label}<span className="text-red-500 ml-1">*</span></>}
       value={value || ''}
       onChange={(e) => onChange(e.target.value)}
       error={error}
-      hint="Optional — uses default channel if not selected"
+      hint="Required - Select a channel for notifications"
+      required
     >
-      <option value="">Use default channel</option>
+      <option value="">-- Select a channel --</option>
       {channels.map((ch) => (
         <option key={ch.id} value={ch.id}>
           {ch.displayName || `#${ch.name}`}

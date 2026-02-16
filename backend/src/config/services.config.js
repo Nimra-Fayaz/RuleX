@@ -22,6 +22,15 @@ const servicesConfig = {
     maxRetries: parseInt(process.env.WEATHER_MAX_RETRIES, 10) || 3,
     retryDelay: parseInt(process.env.WEATHER_RETRY_DELAY, 10) || 1000,
     timeout: parseInt(process.env.WEATHER_TIMEOUT, 10) || 10000,
+    // Condition-based polling configuration
+    polling: {
+      enabled: process.env.WEATHER_POLLING_ENABLED !== 'false', // Enabled by default
+      intervalMinutes: parseInt(process.env.WEATHER_POLLING_INTERVAL_MINUTES, 10) || 15,
+      // Minimum interval to prevent API rate limiting (OpenWeather free tier: 1000 calls/day)
+      minIntervalMinutes: parseInt(process.env.WEATHER_POLLING_MIN_INTERVAL, 10) || 5,
+      // Maximum interval
+      maxIntervalMinutes: parseInt(process.env.WEATHER_POLLING_MAX_INTERVAL, 10) || 60,
+    },
   },
 
   // Heating Service - MQTT
@@ -90,6 +99,10 @@ function validateServicesConfig(failFast = true) {
       weather: {
         location: servicesConfig.weather.location,
         configured: !!servicesConfig.weather.apiKey,
+        polling: {
+          enabled: servicesConfig.weather.polling.enabled,
+          intervalMinutes: servicesConfig.weather.polling.intervalMinutes,
+        },
       },
       heating: { mqttBrokerUrl: servicesConfig.heating.mqttBrokerUrl },
     },

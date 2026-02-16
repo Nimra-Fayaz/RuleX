@@ -9,6 +9,7 @@ const {
   NotFoundError,
   handleRepositoryError,
 } = require('../utils/errors');
+const { emitNewExecution } = require('../websocket');
 
 class RuleLogRepository {
   /**
@@ -53,6 +54,9 @@ class RuleLogRepository {
         },
         'Rule execution logged'
       );
+
+      // Emit WebSocket event for real-time updates
+      emitNewExecution(execution);
 
       return execution;
     } catch (error) {
