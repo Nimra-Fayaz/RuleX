@@ -16,8 +16,9 @@ class TestService extends BaseService {
 describe('BaseService', () => {
   describe('Abstract enforcement', () => {
     it('should throw when instantiated directly', () => {
-      expect(() => new BaseService({ id: 'x', name: 'X', description: 'X', serviceType: 'X' }))
-        .toThrow('BaseService is abstract');
+      expect(
+        () => new BaseService({ id: 'x', name: 'X', description: 'X', serviceType: 'X' })
+      ).toThrow('BaseService is abstract');
     });
   });
 
@@ -31,11 +32,15 @@ describe('BaseService', () => {
     });
 
     it('should throw when description is missing', () => {
-      expect(() => new TestService({ description: '' })).toThrow('Service must provide a description');
+      expect(() => new TestService({ description: '' })).toThrow(
+        'Service must provide a description'
+      );
     });
 
     it('should throw when serviceType is missing', () => {
-      expect(() => new TestService({ serviceType: '' })).toThrow('Service must provide a serviceType');
+      expect(() => new TestService({ serviceType: '' })).toThrow(
+        'Service must provide a serviceType'
+      );
     });
 
     it('should set all identity fields from constructor config', () => {
@@ -94,7 +99,9 @@ describe('BaseService', () => {
 
   describe('Default method implementations', () => {
     let svc;
-    beforeEach(() => { svc = new TestService(); });
+    beforeEach(() => {
+      svc = new TestService();
+    });
 
     it('initialize should resolve without error', async () => {
       await expect(svc.initialize()).resolves.toBeUndefined();
@@ -105,8 +112,9 @@ describe('BaseService', () => {
     });
 
     it('executeAction should throw by default', async () => {
-      await expect(svc.executeAction('some_action', {}, {}))
-        .rejects.toThrow('Service "test" does not implement executeAction');
+      await expect(svc.executeAction('some_action', {}, {})).rejects.toThrow(
+        'Service "test" does not implement executeAction'
+      );
     });
 
     it('getTriggerData should return object with timestamp', () => {
@@ -128,8 +136,22 @@ describe('BaseService', () => {
     class CustomService extends BaseService {
       constructor() {
         super({ id: 'custom', name: 'Custom', description: 'Custom svc', serviceType: 'CUSTOM' });
-        this.triggers = [{ id: 'my_trigger', name: 'My Trigger', description: 'T', configSchema: { type: 'object', properties: {} } }];
-        this.actions = [{ id: 'my_action', name: 'My Action', description: 'A', configSchema: { type: 'object', properties: {} } }];
+        this.triggers = [
+          {
+            id: 'my_trigger',
+            name: 'My Trigger',
+            description: 'T',
+            configSchema: { type: 'object', properties: {} },
+          },
+        ];
+        this.actions = [
+          {
+            id: 'my_action',
+            name: 'My Action',
+            description: 'A',
+            configSchema: { type: 'object', properties: {} },
+          },
+        ];
       }
 
       async executeAction(actionId, config, ingredients) {
@@ -169,7 +191,12 @@ describe('BaseService', () => {
   describe('Dynamic getter override (e.g. HeatingService pattern)', () => {
     class DynamicService extends BaseService {
       constructor() {
-        super({ id: 'dynamic', name: 'Dynamic', description: 'Dynamic svc', serviceType: 'DYNAMIC' });
+        super({
+          id: 'dynamic',
+          name: 'Dynamic',
+          description: 'Dynamic svc',
+          serviceType: 'DYNAMIC',
+        });
         this.triggers = [];
       }
 
@@ -199,7 +226,14 @@ describe('BaseService', () => {
       const { validateService } = require('../../src/core/interfaces/service.interface');
       const svc = new TestService();
       svc.triggers = [];
-      svc.actions = [{ id: 'test_action', name: 'Test', description: 'Test action', configSchema: { type: 'object', properties: {} } }];
+      svc.actions = [
+        {
+          id: 'test_action',
+          name: 'Test',
+          description: 'Test action',
+          configSchema: { type: 'object', properties: {} },
+        },
+      ];
 
       const result = validateService(svc);
       expect(result.valid).toBe(true);
