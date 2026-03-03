@@ -7,7 +7,7 @@
 const router = require('express').Router();
 const sensorsController = require('../controllers/sensors.controller');
 
-// POST /api/sensors/presence - Receive presence detection from ESP32
+// POST /api/sensors/presence - Receive presence detection from ESP32 
 router.post('/presence', sensorsController.handlePresence);
 
 // POST /api/sensors/temperature - Receive temperature reading from ESP32
