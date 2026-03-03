@@ -108,10 +108,7 @@ describe('Time Service', () => {
     });
 
     it('should pass through cron expression for cron trigger', () => {
-      const result = timeService.getScheduleConfig(
-        { id: 'cron' },
-        { cron: '0 */10 * * * *' }
-      );
+      const result = timeService.getScheduleConfig({ id: 'cron' }, { cron: '0 */10 * * * *' });
 
       expect(result.scheduleType).toBe('cron');
       expect(result.scheduleConfig.cron).toBe('0 */10 * * * *');
@@ -191,10 +188,7 @@ describe('Time Service', () => {
     });
 
     it('should return weekly data with day of week', () => {
-      const data = timeService.getTriggerData(
-        { id: 'weekly' },
-        { days: ['MON'], time: '09:00' }
-      );
+      const data = timeService.getTriggerData({ id: 'weekly' }, { days: ['MON'], time: '09:00' });
 
       expect(data.timestamp).toBeDefined();
       expect(data.scheduledTime).toBe('09:00');
@@ -202,10 +196,7 @@ describe('Time Service', () => {
     });
 
     it('should return sunrise data with sun time', () => {
-      const data = timeService.getTriggerData(
-        { id: 'sunrise' },
-        { location: 'Saint-Etienne' }
-      );
+      const data = timeService.getTriggerData({ id: 'sunrise' }, { location: 'Saint-Etienne' });
 
       expect(data.timestamp).toBeDefined();
       expect(data.location).toBe('Saint-Etienne');
@@ -213,20 +204,14 @@ describe('Time Service', () => {
     });
 
     it('should return sunset data with sun time', () => {
-      const data = timeService.getTriggerData(
-        { id: 'sunset' },
-        { location: 'Saint-Etienne' }
-      );
+      const data = timeService.getTriggerData({ id: 'sunset' }, { location: 'Saint-Etienne' });
 
       expect(data.timestamp).toBeDefined();
       expect(data.sunsetTime).toBeDefined();
     });
 
     it('should return cron data with expression', () => {
-      const data = timeService.getTriggerData(
-        { id: 'cron' },
-        { cron: '0 0 * * *' }
-      );
+      const data = timeService.getTriggerData({ id: 'cron' }, { cron: '0 0 * * *' });
 
       expect(data.timestamp).toBeDefined();
       expect(data.cronExpression).toBe('0 0 * * *');

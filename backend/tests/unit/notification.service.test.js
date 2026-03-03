@@ -92,9 +92,9 @@ describe('Notification Service', () => {
 
   describe('executeAction routing', () => {
     it('should throw for unknown action ID', async () => {
-      await expect(
-        notificationService.executeAction('send_sms', {}, {})
-      ).rejects.toThrow('Unknown action');
+      await expect(notificationService.executeAction('send_sms', {}, {})).rejects.toThrow(
+        'Unknown action'
+      );
     });
   });
 
@@ -182,11 +182,7 @@ describe('Notification Service', () => {
       process.env.TELEGRAM_BOT_TOKEN = 'test-token';
       process.env.TELEGRAM_CHAT_ID = '12345';
 
-      await notificationService.executeAction(
-        'send_telegram',
-        { message: '*bold* message' },
-        {}
-      );
+      await notificationService.executeAction('send_telegram', { message: '*bold* message' }, {});
 
       const callArgs = sendWebhook.mock.calls[0][0];
       expect(callArgs.body.parse_mode).toBe('Markdown');
@@ -273,11 +269,7 @@ describe('Notification Service', () => {
       slackBot.isConfigured.mockReturnValue(false);
       process.env.SLACK_WEBHOOK_URL = 'https://hooks.slack.com/test';
 
-      await notificationService.executeAction(
-        'send_slack',
-        { message: 'Alert' },
-        {}
-      );
+      await notificationService.executeAction('send_slack', { message: 'Alert' }, {});
 
       expect(sendWebhook).toHaveBeenCalledTimes(1);
     });
@@ -326,11 +318,7 @@ describe('Notification Service', () => {
       process.env.TELEGRAM_BOT_TOKEN = 'test-token';
       process.env.TELEGRAM_CHAT_ID = '12345';
 
-      await notificationService.executeAction(
-        'send_telegram',
-        { message: 'At {{timestamp}}' },
-        {}
-      );
+      await notificationService.executeAction('send_telegram', { message: 'At {{timestamp}}' }, {});
 
       const callArgs = sendWebhook.mock.calls[0][0];
       expect(callArgs.body.text).not.toBe('At {{timestamp}}');

@@ -34,7 +34,7 @@ export default function StepTriggers() {
   // Use metadata flags from the trigger definition
   const showLocationPicker =
     trigger?.requiresLocation ||
-    (trigger?.configSchema?.properties?.location?.format === 'location');
+    trigger?.configSchema?.properties?.location?.format === 'location';
   const showDataEnrichment = trigger?.supportsEnrichment;
 
   const handleNext = useCallback(() => {

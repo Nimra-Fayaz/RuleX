@@ -1,0 +1,614 @@
+﻿{
+    "success":  true,
+    "data":  [
+                 {
+                     "id":  "929bcb2f-f96c-480a-9916-701910e993ab",
+                     "userId":  null,
+                     "ruleName":  "Testing RuleX",
+                     "description":  null,
+                     "isActive":  true,
+                     "priority":  0,
+                     "createdBy":  null,
+                     "createdAt":  "2026-02-27T10:34:06.948Z",
+                     "updatedAt":  "2026-02-27T10:34:06.948Z",
+                     "triggers":  [
+                                      {
+                                          "ruleId":  "929bcb2f-f96c-480a-9916-701910e993ab",
+                                          "triggerId":  "04703784-cdfc-453b-8ddf-f35892d04332",
+                                          "logicalOperator":  "AND",
+                                          "triggerOrder":  0,
+                                          "triggerConfig":  {
+                                                                "minutes":  2
+                                                            },
+                                          "createdAt":  "2026-02-27T10:34:06.948Z",
+                                          "trigger":  {
+                                                          "id":  "04703784-cdfc-453b-8ddf-f35892d04332",
+                                                          "serviceId":  "56a40c08-88a4-41ac-bffc-94ed5cd02de1",
+                                                          "triggerName":  "interval",
+                                                          "triggerType":  "SCHEDULED",
+                                                          "description":  "Trigger at regular intervals (1-1440 minutes)",
+                                                          "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                          "isActive":  true,
+                                                          "createdAt":  "2026-02-14T19:32:49.822Z",
+                                                          "updatedAt":  "2026-02-27T10:29:51.465Z",
+                                                          "service":  "@{id=56a40c08-88a4-41ac-bffc-94ed5cd02de1; serviceName=Time Service; serviceType=TIME; protocol=INTERNAL; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-14T19:32:49.821Z; updatedAt=2026-02-27T10:29:51.463Z}"
+                                                      }
+                                      }
+                                  ],
+                     "actions":  [
+                                     {
+                                         "ruleId":  "929bcb2f-f96c-480a-9916-701910e993ab",
+                                         "actionId":  "d2f5f720-7808-44b5-9d27-fcf63940ad54",
+                                         "executionOrder":  0,
+                                         "actionConfig":  {
+                                                              "message":  "Scheduled task executed at {{timestamp}}.\nTemperature is {{temperature}}C\nHumidity is {{humidity}}%\nwindSpeed {{windSpeed}}\nvisibility {{visibility}}\ntempMin {{tempMin}}\ntempMax {{tempMax}}\nlocation{{location}}\npressure {{pressure}}\nclouds {{clouds}}\ncondition {{condition}}\nwindSpeed {{windSpeed}}\nwindDirection {{windDirection}}",
+                                                              "username":  "RuleX Bot",
+                                                              "channelId":  "C0AAZV6QETH"
+                                                          },
+                                         "createdAt":  "2026-02-27T10:34:06.948Z",
+                                         "action":  {
+                                                        "id":  "d2f5f720-7808-44b5-9d27-fcf63940ad54",
+                                                        "serviceId":  "e9464008-9810-4e93-8068-6d482efe147f",
+                                                        "actionName":  "send_slack",
+                                                        "actionType":  "NOTIFY",
+                                                        "description":  "Send a message to Slack channel (uses Bot if configured, otherwise webhook)",
+                                                        "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                        "isActive":  true,
+                                                        "createdAt":  "2026-02-14T19:32:49.816Z",
+                                                        "updatedAt":  "2026-02-27T10:29:51.455Z",
+                                                        "service":  "@{id=e9464008-9810-4e93-8068-6d482efe147f; serviceName=Notification Service; serviceType=NOTIFICATION; protocol=HTTP; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-14T19:32:49.802Z; updatedAt=2026-02-27T10:29:51.445Z}"
+                                                    }
+                                     }
+                                 ]
+                 },
+                 {
+                     "id":  "2070ec83-aca3-4827-9a6e-b014ee0a2b5a",
+                     "userId":  null,
+                     "ruleName":  "BJHCBDJHHH",
+                     "description":  null,
+                     "isActive":  true,
+                     "priority":  0,
+                     "createdBy":  null,
+                     "createdAt":  "2026-02-27T09:51:29.569Z",
+                     "updatedAt":  "2026-02-27T09:51:29.569Z",
+                     "triggers":  [
+                                      {
+                                          "ruleId":  "2070ec83-aca3-4827-9a6e-b014ee0a2b5a",
+                                          "triggerId":  "691736e5-b586-461e-a6eb-57cf2741db1a",
+                                          "logicalOperator":  "AND",
+                                          "triggerOrder":  0,
+                                          "triggerConfig":  {
+                                                                "value":  5,
+                                                                "location":  "@{lat=45.42567411097238; lon=4.382035739218328; name=Saint-Étienne}",
+                                                                "operator":  "gt"
+                                                            },
+                                          "createdAt":  "2026-02-27T09:51:29.569Z",
+                                          "trigger":  {
+                                                          "id":  "691736e5-b586-461e-a6eb-57cf2741db1a",
+                                                          "serviceId":  "349d8fe2-ba7a-4d14-af67-19a963bf2411",
+                                                          "triggerName":  "cloud_coverage",
+                                                          "triggerType":  "CONDITION",
+                                                          "description":  "Triggers based on cloudiness percentage",
+                                                          "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                          "isActive":  true,
+                                                          "createdAt":  "2026-02-14T19:32:49.851Z",
+                                                          "updatedAt":  "2026-02-27T10:29:51.496Z",
+                                                          "service":  "@{id=349d8fe2-ba7a-4d14-af67-19a963bf2411; serviceName=Weather Service; serviceType=WEATHER; protocol=HTTP; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-14T19:32:49.833Z; updatedAt=2026-02-27T10:29:51.478Z}"
+                                                      }
+                                      }
+                                  ],
+                     "actions":  [
+                                     {
+                                         "ruleId":  "2070ec83-aca3-4827-9a6e-b014ee0a2b5a",
+                                         "actionId":  "d2f5f720-7808-44b5-9d27-fcf63940ad54",
+                                         "executionOrder":  0,
+                                         "actionConfig":  {
+                                                              "message":  "Cloud coverage is: {{clouds}} in {{location}}. the temperature is {{temperature}} at {{timestamp}}",
+                                                              "username":  "RuleX Bot",
+                                                              "channelId":  "C0AAZV6QETH"
+                                                          },
+                                         "createdAt":  "2026-02-27T09:51:29.569Z",
+                                         "action":  {
+                                                        "id":  "d2f5f720-7808-44b5-9d27-fcf63940ad54",
+                                                        "serviceId":  "e9464008-9810-4e93-8068-6d482efe147f",
+                                                        "actionName":  "send_slack",
+                                                        "actionType":  "NOTIFY",
+                                                        "description":  "Send a message to Slack channel (uses Bot if configured, otherwise webhook)",
+                                                        "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                        "isActive":  true,
+                                                        "createdAt":  "2026-02-14T19:32:49.816Z",
+                                                        "updatedAt":  "2026-02-27T10:29:51.455Z",
+                                                        "service":  "@{id=e9464008-9810-4e93-8068-6d482efe147f; serviceName=Notification Service; serviceType=NOTIFICATION; protocol=HTTP; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-14T19:32:49.802Z; updatedAt=2026-02-27T10:29:51.445Z}"
+                                                    }
+                                     }
+                                 ]
+                 },
+                 {
+                     "id":  "1ded4692-c3fa-499b-90df-ca7194080e4b",
+                     "userId":  null,
+                     "ruleName":  "IoT Test - High Temp Turn Off Heater",
+                     "description":  "When temp above 20C turn heater off",
+                     "isActive":  true,
+                     "priority":  0,
+                     "createdBy":  null,
+                     "createdAt":  "2026-02-26T21:40:40.566Z",
+                     "updatedAt":  "2026-02-26T21:40:40.566Z",
+                     "triggers":  [
+                                      {
+                                          "ruleId":  "1ded4692-c3fa-499b-90df-ca7194080e4b",
+                                          "triggerId":  "e4a3536b-1551-4694-99a6-ab3725875761",
+                                          "logicalOperator":  "AND",
+                                          "triggerOrder":  0,
+                                          "triggerConfig":  {
+                                                                "zone":  "Living Room",
+                                                                "operator":  "gt",
+                                                                "threshold":  20
+                                                            },
+                                          "createdAt":  "2026-02-26T21:40:40.566Z",
+                                          "trigger":  {
+                                                          "id":  "e4a3536b-1551-4694-99a6-ab3725875761",
+                                                          "serviceId":  "c97b21fb-cb77-486b-a5dd-ed7cefe7cd24",
+                                                          "triggerName":  "sensor_temperature",
+                                                          "triggerType":  "CONDITION",
+                                                          "description":  "Fires when room temperature meets a specified condition",
+                                                          "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                          "isActive":  true,
+                                                          "createdAt":  "2026-02-15T09:58:31.546Z",
+                                                          "updatedAt":  "2026-02-27T10:29:51.431Z",
+                                                          "service":  "@{id=c97b21fb-cb77-486b-a5dd-ed7cefe7cd24; serviceName=Sensor Service; serviceType=SENSOR; protocol=MQTT; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-15T09:58:31.526Z; updatedAt=2026-02-27T10:29:51.419Z}"
+                                                      }
+                                      }
+                                  ],
+                     "actions":  [
+                                     {
+                                         "ruleId":  "1ded4692-c3fa-499b-90df-ca7194080e4b",
+                                         "actionId":  "8ee419b1-4e74-494a-a39a-5276c07019a0",
+                                         "executionOrder":  0,
+                                         "actionConfig":  {
+                                                              "room":  "2ET/220"
+                                                          },
+                                         "createdAt":  "2026-02-26T21:40:40.566Z",
+                                         "action":  {
+                                                        "id":  "8ee419b1-4e74-494a-a39a-5276c07019a0",
+                                                        "serviceId":  "e3e4505f-71e5-4ae4-8e23-c55ef2b84dc7",
+                                                        "actionName":  "turn_heater_off",
+                                                        "actionType":  "COMMAND",
+                                                        "description":  "Sets heating to Economy mode (132) for an EMSE building room",
+                                                        "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                        "isActive":  true,
+                                                        "createdAt":  "2026-02-26T20:29:48.026Z",
+                                                        "updatedAt":  "2026-02-27T10:29:51.442Z",
+                                                        "service":  "@{id=e3e4505f-71e5-4ae4-8e23-c55ef2b84dc7; serviceName=Heating Service; serviceType=HEATING; protocol=MQTT; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-14T19:32:49.767Z; updatedAt=2026-02-27T10:29:51.434Z}"
+                                                    }
+                                     }
+                                 ]
+                 },
+                 {
+                     "id":  "85eed07b-bc83-43df-bfd2-c1b49362fde5",
+                     "userId":  null,
+                     "ruleName":  "IoT Test - Presence Detection",
+                     "description":  "Alert when presence detected",
+                     "isActive":  true,
+                     "priority":  0,
+                     "createdBy":  null,
+                     "createdAt":  "2026-02-26T21:28:59.299Z",
+                     "updatedAt":  "2026-02-26T21:28:59.299Z",
+                     "triggers":  [
+                                      {
+                                          "ruleId":  "85eed07b-bc83-43df-bfd2-c1b49362fde5",
+                                          "triggerId":  "a6822787-9c59-442d-9ba6-6739b957e1bf",
+                                          "logicalOperator":  "AND",
+                                          "triggerOrder":  0,
+                                          "triggerConfig":  {
+                                                                "zone":  "Living Room"
+                                                            },
+                                          "createdAt":  "2026-02-26T21:28:59.299Z",
+                                          "trigger":  {
+                                                          "id":  "a6822787-9c59-442d-9ba6-6739b957e1bf",
+                                                          "serviceId":  "e3e4505f-71e5-4ae4-8e23-c55ef2b84dc7",
+                                                          "triggerName":  "presence_detected",
+                                                          "triggerType":  "EVENT",
+                                                          "description":  "Fires when PIR sensor detects movement in the room",
+                                                          "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                          "isActive":  true,
+                                                          "createdAt":  "2026-02-14T19:32:49.783Z",
+                                                          "updatedAt":  "2026-02-27T10:29:51.426Z",
+                                                          "service":  "@{id=e3e4505f-71e5-4ae4-8e23-c55ef2b84dc7; serviceName=Heating Service; serviceType=HEATING; protocol=MQTT; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-14T19:32:49.767Z; updatedAt=2026-02-27T10:29:51.434Z}"
+                                                      }
+                                      }
+                                  ],
+                     "actions":  [
+                                     {
+                                         "ruleId":  "85eed07b-bc83-43df-bfd2-c1b49362fde5",
+                                         "actionId":  "d2f5f720-7808-44b5-9d27-fcf63940ad54",
+                                         "executionOrder":  0,
+                                         "actionConfig":  {
+                                                              "message":  "Motion detected in {{zone}}! Device: {{device_id}} at {{timestamp}}",
+                                                              "channelId":  "C0AAZV6QETH"
+                                                          },
+                                         "createdAt":  "2026-02-26T21:28:59.299Z",
+                                         "action":  {
+                                                        "id":  "d2f5f720-7808-44b5-9d27-fcf63940ad54",
+                                                        "serviceId":  "e9464008-9810-4e93-8068-6d482efe147f",
+                                                        "actionName":  "send_slack",
+                                                        "actionType":  "NOTIFY",
+                                                        "description":  "Send a message to Slack channel (uses Bot if configured, otherwise webhook)",
+                                                        "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                        "isActive":  true,
+                                                        "createdAt":  "2026-02-14T19:32:49.816Z",
+                                                        "updatedAt":  "2026-02-27T10:29:51.455Z",
+                                                        "service":  "@{id=e9464008-9810-4e93-8068-6d482efe147f; serviceName=Notification Service; serviceType=NOTIFICATION; protocol=HTTP; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-14T19:32:49.802Z; updatedAt=2026-02-27T10:29:51.445Z}"
+                                                    }
+                                     }
+                                 ]
+                 },
+                 {
+                     "id":  "a13fab90-9ee0-4de0-a74e-c7c039844e92",
+                     "userId":  null,
+                     "ruleName":  "IoT Test - High Humidity",
+                     "description":  "Alert when humidity above 70 percent",
+                     "isActive":  true,
+                     "priority":  0,
+                     "createdBy":  null,
+                     "createdAt":  "2026-02-26T21:28:20.167Z",
+                     "updatedAt":  "2026-02-26T21:28:20.167Z",
+                     "triggers":  [
+                                      {
+                                          "ruleId":  "a13fab90-9ee0-4de0-a74e-c7c039844e92",
+                                          "triggerId":  "74ad6ca3-2b82-4996-94c0-b649c1a5cb58",
+                                          "logicalOperator":  "AND",
+                                          "triggerOrder":  0,
+                                          "triggerConfig":  {
+                                                                "zone":  "Living Room",
+                                                                "operator":  "gt",
+                                                                "threshold":  70
+                                                            },
+                                          "createdAt":  "2026-02-26T21:28:20.167Z",
+                                          "trigger":  {
+                                                          "id":  "74ad6ca3-2b82-4996-94c0-b649c1a5cb58",
+                                                          "serviceId":  "c97b21fb-cb77-486b-a5dd-ed7cefe7cd24",
+                                                          "triggerName":  "sensor_humidity",
+                                                          "triggerType":  "CONDITION",
+                                                          "description":  "Fires when room humidity meets a specified condition",
+                                                          "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                          "isActive":  true,
+                                                          "createdAt":  "2026-02-15T09:58:31.551Z",
+                                                          "updatedAt":  "2026-02-27T10:29:51.433Z",
+                                                          "service":  "@{id=c97b21fb-cb77-486b-a5dd-ed7cefe7cd24; serviceName=Sensor Service; serviceType=SENSOR; protocol=MQTT; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-15T09:58:31.526Z; updatedAt=2026-02-27T10:29:51.419Z}"
+                                                      }
+                                      }
+                                  ],
+                     "actions":  [
+                                     {
+                                         "ruleId":  "a13fab90-9ee0-4de0-a74e-c7c039844e92",
+                                         "actionId":  "d2f5f720-7808-44b5-9d27-fcf63940ad54",
+                                         "executionOrder":  0,
+                                         "actionConfig":  {
+                                                              "message":  "High humidity detected! Humidity: {{humidity}}% in {{zone}} from device {{device_id}}",
+                                                              "channelId":  "C0AAZV6QETH"
+                                                          },
+                                         "createdAt":  "2026-02-26T21:28:20.167Z",
+                                         "action":  {
+                                                        "id":  "d2f5f720-7808-44b5-9d27-fcf63940ad54",
+                                                        "serviceId":  "e9464008-9810-4e93-8068-6d482efe147f",
+                                                        "actionName":  "send_slack",
+                                                        "actionType":  "NOTIFY",
+                                                        "description":  "Send a message to Slack channel (uses Bot if configured, otherwise webhook)",
+                                                        "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                        "isActive":  true,
+                                                        "createdAt":  "2026-02-14T19:32:49.816Z",
+                                                        "updatedAt":  "2026-02-27T10:29:51.455Z",
+                                                        "service":  "@{id=e9464008-9810-4e93-8068-6d482efe147f; serviceName=Notification Service; serviceType=NOTIFICATION; protocol=HTTP; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-14T19:32:49.802Z; updatedAt=2026-02-27T10:29:51.445Z}"
+                                                    }
+                                     }
+                                 ]
+                 },
+                 {
+                     "id":  "e88fc139-060b-4ae7-81a0-f28a39bfff37",
+                     "userId":  null,
+                     "ruleName":  "IoT Test - Low Temperature",
+                     "description":  "When room temp below 20C turn heater on",
+                     "isActive":  true,
+                     "priority":  0,
+                     "createdBy":  null,
+                     "createdAt":  "2026-02-26T21:27:21.935Z",
+                     "updatedAt":  "2026-02-26T21:27:21.935Z",
+                     "triggers":  [
+                                      {
+                                          "ruleId":  "e88fc139-060b-4ae7-81a0-f28a39bfff37",
+                                          "triggerId":  "e4a3536b-1551-4694-99a6-ab3725875761",
+                                          "logicalOperator":  "AND",
+                                          "triggerOrder":  0,
+                                          "triggerConfig":  {
+                                                                "zone":  "Living Room",
+                                                                "operator":  "lt",
+                                                                "threshold":  20
+                                                            },
+                                          "createdAt":  "2026-02-26T21:27:21.935Z",
+                                          "trigger":  {
+                                                          "id":  "e4a3536b-1551-4694-99a6-ab3725875761",
+                                                          "serviceId":  "c97b21fb-cb77-486b-a5dd-ed7cefe7cd24",
+                                                          "triggerName":  "sensor_temperature",
+                                                          "triggerType":  "CONDITION",
+                                                          "description":  "Fires when room temperature meets a specified condition",
+                                                          "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                          "isActive":  true,
+                                                          "createdAt":  "2026-02-15T09:58:31.546Z",
+                                                          "updatedAt":  "2026-02-27T10:29:51.431Z",
+                                                          "service":  "@{id=c97b21fb-cb77-486b-a5dd-ed7cefe7cd24; serviceName=Sensor Service; serviceType=SENSOR; protocol=MQTT; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-15T09:58:31.526Z; updatedAt=2026-02-27T10:29:51.419Z}"
+                                                      }
+                                      }
+                                  ],
+                     "actions":  [
+                                     {
+                                         "ruleId":  "e88fc139-060b-4ae7-81a0-f28a39bfff37",
+                                         "actionId":  "a680de86-3ff2-4844-8d94-06b0a235975e",
+                                         "executionOrder":  0,
+                                         "actionConfig":  {
+                                                              "room":  "2ET/220"
+                                                          },
+                                         "createdAt":  "2026-02-26T21:27:21.935Z",
+                                         "action":  {
+                                                        "id":  "a680de86-3ff2-4844-8d94-06b0a235975e",
+                                                        "serviceId":  "e3e4505f-71e5-4ae4-8e23-c55ef2b84dc7",
+                                                        "actionName":  "turn_heater_on",
+                                                        "actionType":  "COMMAND",
+                                                        "description":  "Sets heating to Comfort mode (129) for an EMSE building room",
+                                                        "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                        "isActive":  true,
+                                                        "createdAt":  "2026-02-26T20:29:48.006Z",
+                                                        "updatedAt":  "2026-02-27T10:29:51.439Z",
+                                                        "service":  "@{id=e3e4505f-71e5-4ae4-8e23-c55ef2b84dc7; serviceName=Heating Service; serviceType=HEATING; protocol=MQTT; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-14T19:32:49.767Z; updatedAt=2026-02-27T10:29:51.434Z}"
+                                                    }
+                                     }
+                                 ]
+                 },
+                 {
+                     "id":  "a8f1c23b-300d-431b-abd2-1def3831c415",
+                     "userId":  null,
+                     "ruleName":  "TestABC",
+                     "description":  null,
+                     "isActive":  true,
+                     "priority":  0,
+                     "createdBy":  null,
+                     "createdAt":  "2026-02-25T13:57:57.849Z",
+                     "updatedAt":  "2026-02-25T14:10:48.369Z",
+                     "triggers":  [
+                                      {
+                                          "ruleId":  "a8f1c23b-300d-431b-abd2-1def3831c415",
+                                          "triggerId":  "ec7438a6-8eb9-4ad8-81a3-aad3f11a2988",
+                                          "logicalOperator":  "AND",
+                                          "triggerOrder":  0,
+                                          "triggerConfig":  {
+                                                                "time":  "15:12",
+                                                                "timezone":  "Europe/Paris"
+                                                            },
+                                          "createdAt":  "2026-02-25T14:10:48.369Z",
+                                          "trigger":  {
+                                                          "id":  "ec7438a6-8eb9-4ad8-81a3-aad3f11a2988",
+                                                          "serviceId":  "56a40c08-88a4-41ac-bffc-94ed5cd02de1",
+                                                          "triggerName":  "daily",
+                                                          "triggerType":  "SCHEDULED",
+                                                          "description":  "Trigger once per day at a specific time",
+                                                          "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                          "isActive":  true,
+                                                          "createdAt":  "2026-02-14T19:32:49.824Z",
+                                                          "updatedAt":  "2026-02-27T10:29:51.467Z",
+                                                          "service":  "@{id=56a40c08-88a4-41ac-bffc-94ed5cd02de1; serviceName=Time Service; serviceType=TIME; protocol=INTERNAL; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-14T19:32:49.821Z; updatedAt=2026-02-27T10:29:51.463Z}"
+                                                      }
+                                      }
+                                  ],
+                     "actions":  [
+                                     {
+                                         "ruleId":  "a8f1c23b-300d-431b-abd2-1def3831c415",
+                                         "actionId":  "26d185cf-2c8f-46f9-b11c-803242962e1a",
+                                         "executionOrder":  0,
+                                         "actionConfig":  {
+                                                              "room":  "2ET/220",
+                                                              "level":  3
+                                                          },
+                                         "createdAt":  "2026-02-25T14:10:48.369Z",
+                                         "action":  {
+                                                        "id":  "26d185cf-2c8f-46f9-b11c-803242962e1a",
+                                                        "serviceId":  "c97b21fb-cb77-486b-a5dd-ed7cefe7cd24",
+                                                        "actionName":  "set_heating_setpoint",
+                                                        "actionType":  "COMMAND",
+                                                        "description":  "Sets the heating mode (1-5) for an EMSE building room via MQTT",
+                                                        "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                        "isActive":  true,
+                                                        "createdAt":  "2026-02-24T10:15:44.639Z",
+                                                        "updatedAt":  "2026-02-27T10:29:51.436Z",
+                                                        "service":  "@{id=c97b21fb-cb77-486b-a5dd-ed7cefe7cd24; serviceName=Sensor Service; serviceType=SENSOR; protocol=MQTT; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-15T09:58:31.526Z; updatedAt=2026-02-27T10:29:51.419Z}"
+                                                    }
+                                     }
+                                 ]
+                 },
+                 {
+                     "id":  "a7b49236-e625-4b2b-8b5c-80379062a18b",
+                     "userId":  null,
+                     "ruleName":  "BJHCBDJH",
+                     "description":  "BHCJD",
+                     "isActive":  true,
+                     "priority":  0,
+                     "createdBy":  null,
+                     "createdAt":  "2026-02-15T21:33:46.533Z",
+                     "updatedAt":  "2026-02-15T21:33:46.533Z",
+                     "triggers":  [
+                                      {
+                                          "ruleId":  "a7b49236-e625-4b2b-8b5c-80379062a18b",
+                                          "triggerId":  "376ae5fc-fc8c-4d3c-95d3-19be11a7d9cf",
+                                          "logicalOperator":  "AND",
+                                          "triggerOrder":  0,
+                                          "triggerConfig":  {
+                                                                "time":  "22:35",
+                                                                "location":  "@{lat=45.42567528226912; lon=4.382035733831381; name=Saint-Étienne}"
+                                                            },
+                                          "createdAt":  "2026-02-15T21:33:46.533Z",
+                                          "trigger":  {
+                                                          "id":  "376ae5fc-fc8c-4d3c-95d3-19be11a7d9cf",
+                                                          "serviceId":  "349d8fe2-ba7a-4d14-af67-19a963bf2411",
+                                                          "triggerName":  "tomorrows_weather_report",
+                                                          "triggerType":  "SCHEDULED",
+                                                          "description":  "Retrieves tomorrow\u0027s weather forecast at the time you specify, depending on when forecast data is updated",
+                                                          "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                          "isActive":  true,
+                                                          "createdAt":  "2026-02-15T09:57:31.266Z",
+                                                          "updatedAt":  "2026-02-27T10:29:51.506Z",
+                                                          "service":  "@{id=349d8fe2-ba7a-4d14-af67-19a963bf2411; serviceName=Weather Service; serviceType=WEATHER; protocol=HTTP; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-14T19:32:49.833Z; updatedAt=2026-02-27T10:29:51.478Z}"
+                                                      }
+                                      }
+                                  ],
+                     "actions":  [
+                                     {
+                                         "ruleId":  "a7b49236-e625-4b2b-8b5c-80379062a18b",
+                                         "actionId":  "f77d1bed-f274-49df-a657-8fa49d7bb92d",
+                                         "executionOrder":  0,
+                                         "actionConfig":  {
+                                                              "filename":  "ABC.csv"
+                                                          },
+                                         "createdAt":  "2026-02-15T21:33:46.533Z",
+                                         "action":  {
+                                                        "id":  "f77d1bed-f274-49df-a657-8fa49d7bb92d",
+                                                        "serviceId":  "2e118920-e1da-4731-9e36-3caadbd40e96",
+                                                        "actionName":  "write_csv",
+                                                        "actionType":  "WRITE",
+                                                        "description":  "Appends trigger data to a CSV file with timestamp",
+                                                        "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                        "isActive":  true,
+                                                        "createdAt":  "2026-02-14T19:32:49.819Z",
+                                                        "updatedAt":  "2026-02-27T10:29:51.460Z",
+                                                        "service":  "@{id=2e118920-e1da-4731-9e36-3caadbd40e96; serviceName=Storage Service; serviceType=STORAGE; protocol=INTERNAL; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-14T19:32:49.817Z; updatedAt=2026-02-27T10:29:51.458Z}"
+                                                    }
+                                     }
+                                 ]
+                 },
+                 {
+                     "id":  "682474c4-d1bb-48f5-ba9b-bc2afac118a9",
+                     "userId":  null,
+                     "ruleName":  "Test",
+                     "description":  "Test",
+                     "isActive":  true,
+                     "priority":  0,
+                     "createdBy":  null,
+                     "createdAt":  "2026-02-15T21:24:24.986Z",
+                     "updatedAt":  "2026-02-15T21:24:24.986Z",
+                     "triggers":  [
+                                      {
+                                          "ruleId":  "682474c4-d1bb-48f5-ba9b-bc2afac118a9",
+                                          "triggerId":  "376ae5fc-fc8c-4d3c-95d3-19be11a7d9cf",
+                                          "logicalOperator":  "AND",
+                                          "triggerOrder":  0,
+                                          "triggerConfig":  {
+                                                                "time":  "22:25",
+                                                                "location":  "@{lat=45.42567528226912; lon=4.382035733831381; name=Saint-Étienne}"
+                                                            },
+                                          "createdAt":  "2026-02-15T21:24:24.986Z",
+                                          "trigger":  {
+                                                          "id":  "376ae5fc-fc8c-4d3c-95d3-19be11a7d9cf",
+                                                          "serviceId":  "349d8fe2-ba7a-4d14-af67-19a963bf2411",
+                                                          "triggerName":  "tomorrows_weather_report",
+                                                          "triggerType":  "SCHEDULED",
+                                                          "description":  "Retrieves tomorrow\u0027s weather forecast at the time you specify, depending on when forecast data is updated",
+                                                          "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                          "isActive":  true,
+                                                          "createdAt":  "2026-02-15T09:57:31.266Z",
+                                                          "updatedAt":  "2026-02-27T10:29:51.506Z",
+                                                          "service":  "@{id=349d8fe2-ba7a-4d14-af67-19a963bf2411; serviceName=Weather Service; serviceType=WEATHER; protocol=HTTP; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-14T19:32:49.833Z; updatedAt=2026-02-27T10:29:51.478Z}"
+                                                      }
+                                      }
+                                  ],
+                     "actions":  [
+                                     {
+                                         "ruleId":  "682474c4-d1bb-48f5-ba9b-bc2afac118a9",
+                                         "actionId":  "d2f5f720-7808-44b5-9d27-fcf63940ad54",
+                                         "executionOrder":  0,
+                                         "actionConfig":  {
+                                                              "message":  "Tomorrow\u0027s forecast for {{location}}\nTemperature: {{temperature}}°C ({{tempMin}}°C – {{tempMax}}°C)\nCondition: {{condition}} — {{conditionDetail}}\nHumidity: {{humidity}}%\nWind: {{windSpeed}} m/s",
+                                                              "username":  "RuleX Bot",
+                                                              "channelId":  "C0AAZV6QETH"
+                                                          },
+                                         "createdAt":  "2026-02-15T21:24:24.986Z",
+                                         "action":  {
+                                                        "id":  "d2f5f720-7808-44b5-9d27-fcf63940ad54",
+                                                        "serviceId":  "e9464008-9810-4e93-8068-6d482efe147f",
+                                                        "actionName":  "send_slack",
+                                                        "actionType":  "NOTIFY",
+                                                        "description":  "Send a message to Slack channel (uses Bot if configured, otherwise webhook)",
+                                                        "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                        "isActive":  true,
+                                                        "createdAt":  "2026-02-14T19:32:49.816Z",
+                                                        "updatedAt":  "2026-02-27T10:29:51.455Z",
+                                                        "service":  "@{id=e9464008-9810-4e93-8068-6d482efe147f; serviceName=Notification Service; serviceType=NOTIFICATION; protocol=HTTP; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-14T19:32:49.802Z; updatedAt=2026-02-27T10:29:51.445Z}"
+                                                    }
+                                     }
+                                 ]
+                 },
+                 {
+                     "id":  "74370733-9f17-4a7a-806d-bbfa410c846e",
+                     "userId":  null,
+                     "ruleName":  "Send Weather Forecast before bedtime",
+                     "description":  "ABCD",
+                     "isActive":  false,
+                     "priority":  0,
+                     "createdBy":  null,
+                     "createdAt":  "2026-02-15T21:23:08.595Z",
+                     "updatedAt":  "2026-02-24T09:22:36.619Z",
+                     "triggers":  [
+                                      {
+                                          "ruleId":  "74370733-9f17-4a7a-806d-bbfa410c846e",
+                                          "triggerId":  "93ad7f2e-05e7-4b26-bc7e-0eb8c5fa19b9",
+                                          "logicalOperator":  "AND",
+                                          "triggerOrder":  0,
+                                          "triggerConfig":  {
+                                                                "value":  14,
+                                                                "location":  "@{lat=29.0540358; lon=29.4190807; name=Giza, Egypt}",
+                                                                "operator":  "gt"
+                                                            },
+                                          "createdAt":  "2026-02-15T21:23:08.595Z",
+                                          "trigger":  {
+                                                          "id":  "93ad7f2e-05e7-4b26-bc7e-0eb8c5fa19b9",
+                                                          "serviceId":  "349d8fe2-ba7a-4d14-af67-19a963bf2411",
+                                                          "triggerName":  "temperature",
+                                                          "triggerType":  "CONDITION",
+                                                          "description":  "Triggers based on current temperature",
+                                                          "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                          "isActive":  true,
+                                                          "createdAt":  "2026-02-14T19:32:49.834Z",
+                                                          "updatedAt":  "2026-02-27T10:29:51.480Z",
+                                                          "service":  "@{id=349d8fe2-ba7a-4d14-af67-19a963bf2411; serviceName=Weather Service; serviceType=WEATHER; protocol=HTTP; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-14T19:32:49.833Z; updatedAt=2026-02-27T10:29:51.478Z}"
+                                                      }
+                                      }
+                                  ],
+                     "actions":  [
+                                     {
+                                         "ruleId":  "74370733-9f17-4a7a-806d-bbfa410c846e",
+                                         "actionId":  "d2f5f720-7808-44b5-9d27-fcf63940ad54",
+                                         "executionOrder":  0,
+                                         "actionConfig":  {
+                                                              "message":  "*Alert!*\nTemperature: {{temperature}}°C\nFeels like: {{feelsLike}}°C\nLocation: {{location}}",
+                                                              "username":  "RuleX Bot",
+                                                              "channelId":  "C0AAZV6QETH"
+                                                          },
+                                         "createdAt":  "2026-02-15T21:23:08.595Z",
+                                         "action":  {
+                                                        "id":  "d2f5f720-7808-44b5-9d27-fcf63940ad54",
+                                                        "serviceId":  "e9464008-9810-4e93-8068-6d482efe147f",
+                                                        "actionName":  "send_slack",
+                                                        "actionType":  "NOTIFY",
+                                                        "description":  "Send a message to Slack channel (uses Bot if configured, otherwise webhook)",
+                                                        "parameterSchema":  "@{type=object; required=System.Object[]; properties=}",
+                                                        "isActive":  true,
+                                                        "createdAt":  "2026-02-14T19:32:49.816Z",
+                                                        "updatedAt":  "2026-02-27T10:29:51.455Z",
+                                                        "service":  "@{id=e9464008-9810-4e93-8068-6d482efe147f; serviceName=Notification Service; serviceType=NOTIFICATION; protocol=HTTP; connectionConfig=; status=ACTIVE; isActive=True; createdAt=2026-02-14T19:32:49.802Z; updatedAt=2026-02-27T10:29:51.445Z}"
+                                                    }
+                                     }
+                                 ]
+                 }
+             ],
+    "count":  10,
+    "total":  10,
+    "page":  1,
+    "limit":  20,
+    "totalPages":  1
+}

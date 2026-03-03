@@ -305,11 +305,7 @@ describe('Sensor Event Evaluator', () => {
 
   describe('Cooldown Mechanism', () => {
     it('should not fire same rule again within cooldown period', async () => {
-      const rule = createSensorRule(
-        'presence_detected',
-        { zone: 'Room' },
-        { id: 'cooldown-rule' }
-      );
+      const rule = createSensorRule('presence_detected', { zone: 'Room' }, { id: 'cooldown-rule' });
       prisma.rule.findMany.mockResolvedValue([rule]);
 
       await evaluateSensorRules({
@@ -538,11 +534,7 @@ describe('Sensor Event Evaluator', () => {
 
     it('should evaluate multiple rules independently', async () => {
       const rules = [
-        createSensorRule(
-          'presence_detected',
-          { zone: 'Room' },
-          { id: 'multi-rule-1' }
-        ),
+        createSensorRule('presence_detected', { zone: 'Room' }, { id: 'multi-rule-1' }),
         createSensorRule(
           'sensor_temperature',
           { zone: 'Room', operator: 'gt', threshold: 20 },

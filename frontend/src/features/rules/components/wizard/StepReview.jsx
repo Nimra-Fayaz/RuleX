@@ -30,11 +30,7 @@ export default function StepReview({ onSubmit, isSubmitting, submitLabel = 'Crea
 
   return (
     <div className="space-y-6">
-      <Section
-        title="Rule Details"
-        onEdit={() => goToStep(0)}
-        editLabel="Edit details"
-      >
+      <Section title="Rule Details" onEdit={() => goToStep(0)} editLabel="Edit details">
         <Row label="Name" value={ruleName} />
         {description && <Row label="Description" value={description} />}
         <Row label="Priority" value={priority} />
@@ -56,8 +52,18 @@ export default function StepReview({ onSubmit, isSubmitting, submitLabel = 'Crea
         {trigger ? (
           <div className="flex items-start gap-3 rounded-lg bg-emerald-500/[0.04] px-3 py-2.5">
             <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-emerald-500/10 text-[10px] font-bold text-emerald-400">
-              <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+              <svg
+                className="h-3 w-3"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2.5}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"
+                />
               </svg>
             </span>
             <div className="min-w-0">
@@ -75,16 +81,22 @@ export default function StepReview({ onSubmit, isSubmitting, submitLabel = 'Crea
         )}
       </Section>
 
-      <Section
-        title="Then do this (Action)"
-        onEdit={() => goToStep(2)}
-        editLabel="Change action"
-      >
+      <Section title="Then do this (Action)" onEdit={() => goToStep(2)} editLabel="Change action">
         {action ? (
           <div className="flex items-start gap-3 rounded-lg bg-sky-500/[0.04] px-3 py-2.5">
             <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-sky-500/10 text-[10px] font-bold text-sky-400">
-              <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.986V5.653z" />
+              <svg
+                className="h-3 w-3"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2.5}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.986V5.653z"
+                />
               </svg>
             </span>
             <div className="min-w-0">
@@ -104,14 +116,30 @@ export default function StepReview({ onSubmit, isSubmitting, submitLabel = 'Crea
 
       <div className="flex items-center justify-between border-t border-white/[0.04] pt-4">
         <Button variant="ghost" onClick={prevStep} disabled={isSubmitting}>
-          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+          <svg
+            className="h-4 w-4"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"
+            />
           </svg>
           Back
         </Button>
 
         <Button onClick={handleSubmit} loading={isSubmitting}>
-          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <svg
+            className="h-4 w-4"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
             <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
           </svg>
           {submitLabel}
@@ -168,9 +196,5 @@ function ConfigSummary({ config, schema }) {
 
   if (entries.length === 0) return null;
 
-  return (
-    <p className="mt-1 text-xs text-slate-500">
-      {entries.join(', ')}
-    </p>
-  );
+  return <p className="mt-1 text-xs text-slate-500">{entries.join(', ')}</p>;
 }

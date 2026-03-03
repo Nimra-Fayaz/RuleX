@@ -24,10 +24,7 @@ jest.mock('../../src/config/services.config', () => ({
   getServiceConfig: jest.fn(),
 }));
 
-const {
-  writeToCSV,
-  ensureDirectoryExists,
-} = require('../../src/services/storage/csvWriter');
+const { writeToCSV, ensureDirectoryExists } = require('../../src/services/storage/csvWriter');
 const storageService = require('../../src/services/storage');
 const { getServiceConfig } = require('../../src/config/services.config');
 
@@ -253,9 +250,9 @@ describe('Storage Service', () => {
     });
 
     it('should throw for unknown action', async () => {
-      await expect(
-        storageService.executeAction('read_csv', {}, {})
-      ).rejects.toThrow('Unknown action');
+      await expect(storageService.executeAction('read_csv', {}, {})).rejects.toThrow(
+        'Unknown action'
+      );
     });
   });
 });

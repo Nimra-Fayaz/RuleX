@@ -69,7 +69,8 @@ class NotificationService extends BaseService {
           properties: {
             message: {
               type: 'string',
-              description: 'Message text - use {{variableName}} for trigger data. Supports Markdown.',
+              description:
+                'Message text - use {{variableName}} for trigger data. Supports Markdown.',
               placeholder: '*Alert!*\nTemperature: {{temperature}}°C\nLocation: {{location}}',
               format: 'template-multiline',
             },
@@ -86,7 +87,8 @@ class NotificationService extends BaseService {
       {
         id: 'send_discord',
         name: 'Send Discord Message',
-        description: 'Send a message to Discord channel (uses Bot if configured, otherwise webhook)',
+        description:
+          'Send a message to Discord channel (uses Bot if configured, otherwise webhook)',
         actionType: 'NOTIFY',
         channelType: 'discord',
         configSchema: {

@@ -430,7 +430,8 @@ const triggers = [
     defaultValue: 'sunrise',
     requiresLocation: true,
     autoOperator: 'eq',
-    defaultTemplate: 'Sun position update for {{location}}\nSunrise: {{sunrise}}\nSunset: {{sunset}}',
+    defaultTemplate:
+      'Sun position update for {{location}}\nSunrise: {{sunrise}}\nSunset: {{sunset}}',
     ingredients: ['sunrise', 'sunset', 'location', 'timestamp'],
     configSchema: {
       type: 'object',

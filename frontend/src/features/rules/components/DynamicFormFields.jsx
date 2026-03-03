@@ -140,8 +140,7 @@ export default function DynamicFormFields({
           );
         }
 
-        const isTemplate =
-          prop.format === 'template' || prop.format === 'template-multiline';
+        const isTemplate = prop.format === 'template' || prop.format === 'template-multiline';
         const isMultiline = prop.format === 'template-multiline';
 
         const inputType =
