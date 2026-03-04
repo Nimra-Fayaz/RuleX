@@ -1,120 +1,60 @@
-"""
-Sensor Classes for ESP32
-Handles temperature/humidity (SCD4x) and presence detection (PIR)
-"""
-
 from machine import Pin, SoftI2C
 from lib.scd4x import SCD4X
 import time
 
 class TemperatureSensor:
-    """
-    Handles reading temperature and humidity from SCD4x sensor.
-    SCD4x provides CO2, temperature, and humidity measurements.
-    """
+    """Handles reading temperature and humidity from SCD4x sensor."""
 
     def __init__(self, scl_pin=22, sda_pin=23, freq=400000):
-        """
-        Initialize SCD4x sensor.
-        
-        Args:
-            scl_pin: I2C SCL pin (default: GPIO 22)
-            sda_pin: I2C SDA pin (default: GPIO 23)
-            freq: I2C frequency (default: 400kHz)
-        """
-        print("Initializing SCD4x sensor...")
         self.i2c = SoftI2C(scl=Pin(scl_pin), sda=Pin(sda_pin), freq=freq)
         self.sensor = SCD4X(self.i2c)
         self.sensor.start_periodic_measurement()
-        
-        # Warm-up time for accurate readings
-        print("Warming up sensor (5 seconds)...")
-        time.sleep(5)
-        print("SCD4x ready!")
+        time.sleep(5)  # small delay for sensors 
 
     def read_temperature(self):
-        """
-        Returns the current temperature in Celsius.
-        Returns None if reading fails.
-        """
+        """Returns the current temperature in °C."""
         try:
-            temp = self.sensor.temperature
-            return temp if temp is not None else None
+            return self.sensor.temperature
         except Exception as e:
-            print(f"Error reading temperature: {e}")
+            print(f"Temp read error: {e}")
             return None
-    
+
     def read_humidity(self):
-        """
-        Returns the current humidity percentage.
-        Returns None if reading fails or sensor doesn't support humidity.
-        """
+        """Returns the current relative humidity in %."""
         try:
-            if hasattr(self.sensor, 'humidity'):
-                humidity = self.sensor.humidity
-                return humidity if humidity is not None else None
-            return None
+            return self.sensor.relative_humidity
         except Exception as e:
-            print(f"Error reading humidity: {e}")
-            return None
-    
-    def read_co2(self):
-        """
-        Returns the current CO2 level in ppm.
-        Returns None if reading fails.
-        """
-        try:
-            if hasattr(self.sensor, 'co2'):
-                co2 = self.sensor.co2
-                return co2 if co2 is not None else None
-            return None
-        except Exception as e:
-            print(f"Error reading CO2: {e}")
+            print(f"Humidity read error: {e}")
             return None
 
 
 class PIRSensor:
-    """
-    Handles PIR (Passive Infrared) motion sensor for presence detection.
-    """
-    
-    def __init__(self, pin=14):
+    """PIR sensor with motion memory buffer."""
+
+    def __init__(self, pin_no=12, motion_memory=10):
         """
-        Initialize PIR sensor.
-        
         Args:
-            pin: GPIO pin number for PIR sensor (default: GPIO 14)
+            pin_no: GPIO pin number of the Data pin of PIR sensor
+            motion_memory: seconds to remember the last motion
         """
-        print(f"Initializing PIR sensor on GPIO {pin}...")
-        self.pir = Pin(pin, Pin.IN)
-        print("PIR sensor ready!")
-    
-    def is_detected(self):
+        self.pin = Pin(pin_no, Pin.IN)
+        self.motion_memory = motion_memory  # seconds
+        self.last_motion_time = 0  # timestamp of last detected motion
+
+        # Attach interrupt for rising and falling edges for motion detection
+        self.pin.irq(trigger=Pin.IRQ_RISING | Pin.IRQ_FALLING,
+                     handler=self._handle_motion)
+
+    def _handle_motion(self, pin):
+        """Interrupt handler: record motion timestamp on HIGH signal."""
+        if self.pin.value() == 1:
+            self.last_motion_time = time.time()
+
+    def get_presence(self):
         """
-        Check if motion/presence is detected.
-        
-        Returns:
-            bool: True if presence detected, False otherwise
+        Send 1 for motion and 0 for no motion.
         """
-        try:
-            return self.pir.value() == 1
-        except Exception as e:
-            print(f"Error reading PIR: {e}")
-            return False
-    
-    def wait_for_motion(self, timeout_ms=5000):
-        """
-        Wait for motion detection (blocking).
-        
-        Args:
-            timeout_ms: Maximum wait time in milliseconds
-        
-        Returns:
-            bool: True if motion detected within timeout, False otherwise
-        """
-        start = time.ticks_ms()
-        while time.ticks_diff(time.ticks_ms(), start) < timeout_ms:
-            if self.is_detected():
-                return True
-            time.sleep_ms(100)
-        return False
+        current_time = time.time()
+        if current_time - self.last_motion_time < self.motion_memory:
+            return 1
+        return 0
