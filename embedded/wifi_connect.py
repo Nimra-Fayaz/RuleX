@@ -1,12 +1,13 @@
 import network
 import time
-from config import WIFI_SSID, WIFI_PASSWORD  
+from config import WIFI_SSID, WIFI_PASSWORD
 
 def connect_wifi():
     wlan = network.WLAN(network.STA_IF)
     wlan.active(True)
     
     if wlan.isconnected():
+        print("Connected Wi-Fi SSID:", wlan.config('essid'))
         print("Already connected to Wi-Fi")
         print("IP Address:", wlan.ifconfig()[0])
         return True
