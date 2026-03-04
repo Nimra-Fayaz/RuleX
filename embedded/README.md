@@ -34,11 +34,11 @@ This ESP32 code continuously reads sensors and sends data to the RuleX backend. 
   - SCL → GPIO 22
   - SDA → GPIO 23
 - **PIR Motion Sensor** (HC-SR501 or similar)
-  - OUT → GPIO 14
+  - OUT → GPIO 12
   - VCC → 5V
   - GND → GND
 - **LED** (optional, for status indication)
-  - GPIO 13 → LED → 220Ω resistor → GND
+  - GPIO 13 → LED 
 
 ## File Structure
 
@@ -48,9 +48,6 @@ embedded/
 ├── sensors.py        # Sensor classes (TemperatureSensor, PIRSensor)
 ├── config.py         # Configuration (Wi-Fi, backend URL, device ID)
 ├── wifi_connect.py   # Wi-Fi connection handler
-├── shared.py         # Shared state (legacy, can be removed)
-├── server.py         # HTTP server (legacy, can be removed)
-├── rules.py          # Local rule evaluation (legacy, can be removed)
 ├── boot.py           # Boot script
 └── lib/
     └── scd4x.py      # SCD4x sensor driver
@@ -73,7 +70,7 @@ BACKEND_URL = "http://192.168.1.100:3000"  # Update with your IP
 
 # Device settings
 DEVICE_ID = "esp32-room-101"  # Unique ID for this device
-ZONE = "Living Room"          # Room name (must match RuleX rules)
+ZONE = "living-room"          # Room name (must match RuleX rules)
 
 # Sensor settings
 POST_INTERVAL = 10  # Seconds between sensor readings
@@ -81,28 +78,12 @@ POST_INTERVAL = 10  # Seconds between sensor readings
 
 ### 2. Upload to ESP32
 
-Using **Thonny IDE** or **ampy**:
+Using **Thonny IDE** or **Vscode**:
 
 ```bash
-# Install ampy
-pip install adafruit-ampy
 
-# Upload all files
-ampy --port COM3 put main.py
-ampy --port COM3 put config.py
-ampy --port COM3 put sensors.py
-ampy --port COM3 put wifi_connect.py
-ampy --port COM3 put boot.py
-ampy --port COM3 put lib/scd4x.py lib/scd4x.py
 ```
 
-### 3. Run
-
-Press the **EN/RESET** button on ESP32, or:
-
-```bash
-ampy --port COM3 run main.py
-```
 
 ## How It Works
 
@@ -136,7 +117,7 @@ POST http://192.168.1.100:3000/api/sensors/data
 
 {
   "device_id": "esp32-room-101",
-  "zone": "Living Room",
+  "zone": "livig-room",
   "temperature": 23.5,
   "humidity": 65.2,
   "present": true
